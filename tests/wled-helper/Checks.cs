@@ -42,6 +42,37 @@ class Checks
         File.WriteAllText(Path.Combine(card,"id"),"USBMic");
         Require(TvAudioCapture.PlaybackDevice(root) == null);
     }
+    static void SamplerCompatibility()
+    {
+        foreach (string family in new[] { "ppi_ve", "ve", "cs_ve" })
+        {
+            var symbols = new System.Collections.Generic.Dictionary<string, IntPtr> {
+                [family + "_get_rgb_measure_condition"] = new IntPtr(1),
+                [family + "_set_rgb_measure_position"] = new IntPtr(2),
+                [family + "_get_rgb_measure_pixel"] = new IntPtr(3)
+            };
+            var api = WledAmbiPpi.ResolveSampler(name => symbols.TryGetValue(name, out var ptr) ? ptr : IntPtr.Zero);
+            Require(api.Family == family && api.Error == null);
+            Require(api.Condition == new IntPtr(1) && api.Position == new IntPtr(2) && api.Pixel == new IntPtr(3));
+        }
+        Require(WledAmbiPpi.ResolveSampler(name => new IntPtr(1)).Family == "ppi_ve");
+        var partial = WledAmbiPpi.ResolveSampler(name =>
+            name == "ppi_ve_get_rgb_measure_pixel" ? IntPtr.Zero : new IntPtr(1));
+        Require(partial.Family == "ve");
+        var mixed = WledAmbiPpi.ResolveSampler(name =>
+            name == "ppi_ve_get_rgb_measure_condition" || name == "ve_set_rgb_measure_position" ||
+            name == "cs_ve_get_rgb_measure_pixel" ? new IntPtr(1) : IntPtr.Zero);
+        Require(mixed.Family == null && mixed.Error.Contains("ppi_ve_set_rgb_measure_position"));
+        Require(mixed.Condition == IntPtr.Zero && mixed.Position == IntPtr.Zero && mixed.Pixel == IntPtr.Zero);
+        Require(!WledAmbiPpi.UseSampler(false, false, true, 2));
+        Require(WledAmbiPpi.UseSampler(false, false, true, 3));
+        Require(WledAmbiPpi.UseSampler(false, false, true, 15));
+        Require(!WledAmbiPpi.UseSampler(false, true, true, 3));
+        Require(WledAmbiPpi.UseSampler(true, true, true, 0));
+        Require(WledAmbiPpi.UseSampler(false, false, false, 0));
+        Console.WriteLine("PASS sampler family selection, partial APIs and picture fallback");
+    }
+
     static void SamplingResolution()
     {
         foreach (int requested in new[] { 960, 640, 480, 384 })
@@ -187,7 +218,7 @@ class Checks
     static void Main()
     {
         string tmp=Directory.CreateTempSubdirectory().FullName;
-        try {SamplingResolution();CombinedDynamics();Identity(tmp);Ownership();TuningAndRuntimeSafety(tmp);Console.WriteLine("PASS device identity, tuning safety, and single-owner capture lifecycle");}
+        try {SamplerCompatibility();SamplingResolution();CombinedDynamics();Identity(tmp);Ownership();TuningAndRuntimeSafety(tmp);Console.WriteLine("PASS device identity, tuning safety, and single-owner capture lifecycle");}
         finally {Directory.Delete(tmp,true);}
     }
 }

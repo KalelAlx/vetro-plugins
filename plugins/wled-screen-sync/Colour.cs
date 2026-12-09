@@ -52,7 +52,31 @@ internal static class WledAmbiPpi
     private static int _slots, _blkW, _blkH, _sleepMs, _fullW, _fullH;
     private static IntPtr _colBuf;
     private static bool _ppiReady, _ppiDead;
-    private static string _ppiInitError;
+    private static string _ppiInitError, _ppiFamily;
+
+    internal static (string Family, IntPtr Condition, IntPtr Position, IntPtr Pixel, string Error)
+        ResolveSampler(Func<string, IntPtr> lookup)
+    {
+        // Firmware generations use different prefixes. Never mix functions across families.
+        var missing = new System.Collections.Generic.List<string>();
+        foreach (string family in new[] { "ppi_ve", "ve", "cs_ve" })
+        {
+            string condition = family + "_get_rgb_measure_condition";
+            string position = family + "_set_rgb_measure_position";
+            string pixel = family + "_get_rgb_measure_pixel";
+            IntPtr fc = lookup(condition), fp = lookup(position), fx = lookup(pixel);
+            if (fc != IntPtr.Zero && fp != IntPtr.Zero && fx != IntPtr.Zero)
+                return (family, fc, fp, fx, null);
+            missing.Add(fc == IntPtr.Zero ? condition : fp == IntPtr.Zero ? position : pixel);
+        }
+        return (null, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, "missing " + string.Join(" / ", missing));
+    }
+
+    internal static bool UseSampler(bool samplerOnly, bool recovering, bool planeAvailable, int failures)
+    {
+        // Any repeated failure, including rc=-2, qualifies for fallback.
+        return samplerOnly || (!recovering && (!planeAvailable || failures >= 3));
+    }
 
     private static bool PpiVeInitFailed(string reason, IntPtr library)
     {
@@ -73,30 +97,28 @@ internal static class WledAmbiPpi
         IntPtr lib = dlopen("/usr/lib/libvideoenhance.so", 2);
         if (lib == IntPtr.Zero) lib = dlopen("libvideoenhance.so", 1);
         if (lib == IntPtr.Zero) return PpiVeInitFailed("could not load libvideoenhance.so", lib);
-        IntPtr fc = dlsym(lib, "cs_ve_get_rgb_measure_condition");
-        IntPtr fp = dlsym(lib, "cs_ve_set_rgb_measure_position");
-        IntPtr fx = dlsym(lib, "cs_ve_get_rgb_measure_pixel");
-        if (fc == IntPtr.Zero) return PpiVeInitFailed("missing cs_ve_get_rgb_measure_condition", lib);
-        if (fp == IntPtr.Zero) return PpiVeInitFailed("missing cs_ve_set_rgb_measure_position", lib);
-        if (fx == IntPtr.Zero) return PpiVeInitFailed("missing cs_ve_get_rgb_measure_pixel", lib);
+        var api = ResolveSampler(name => dlsym(lib, name));
+        if (api.Error != null) return PpiVeInitFailed(api.Error, lib);
+        _ppiFamily = api.Family;
         IntPtr cb = Marshal.AllocHGlobal(256);
         Marshal.Copy(new byte[256], 0, cb, 256);
-        int rc = Marshal.GetDelegateForFunctionPointer<CondFn>(fc)(cb);
+        int rc = Marshal.GetDelegateForFunctionPointer<CondFn>(api.Condition)(cb);
         if (rc < 0)
         {
             Marshal.FreeHGlobal(cb);
-            return PpiVeInitFailed("cs_ve_get_rgb_measure_condition returned rc=" + rc, lib);
+            return PpiVeInitFailed(_ppiFamily + "_get_rgb_measure_condition returned rc=" + rc, lib);
         }
         _slots = Marshal.ReadInt32(cb, 0); _blkW = Marshal.ReadInt32(cb, 4);
         _blkH = Marshal.ReadInt32(cb, 8); _sleepMs = Marshal.ReadInt32(cb, 12);
         _fullW = Marshal.ReadInt32(cb, 16); _fullH = Marshal.ReadInt32(cb, 20);
         Marshal.FreeHGlobal(cb);
         if (_slots <= 0 || _fullW <= 0 || _fullH <= 0)
-            return PpiVeInitFailed("invalid sampler conditions (slots=" + _slots + " size=" + _fullW + "x" + _fullH + ")", lib);
+            return PpiVeInitFailed(_ppiFamily + " invalid sampler conditions (slots=" + _slots + " size=" + _fullW + "x" + _fullH + ")", lib);
         if (_slots > 16) _slots = 16;
         if (_sleepMs < 1) _sleepMs = 20;
-        _pos = Marshal.GetDelegateForFunctionPointer<PosFn>(fp);
-        _pix = Marshal.GetDelegateForFunctionPointer<PixFn>(fx);
+        _sleepMs = Math.Min(_sleepMs, 100);
+        _pos = Marshal.GetDelegateForFunctionPointer<PosFn>(api.Position);
+        _pix = Marshal.GetDelegateForFunctionPointer<PixFn>(api.Pixel);
         _colBuf = Marshal.AllocHGlobal(256);
         _ppiReady = true;
         Console.WriteLine("ppiVe ready: slots=" + _slots + " block=" + _blkW + "x" + _blkH +
@@ -708,7 +730,7 @@ internal static class WledAmbiPpi
             }
             bool pictureRecovery = pictureRecoveryUntil > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             bool sampled = false;
-            if (ppiAvailable && !full && (samplerOnly || (!pictureRecovery && (!available || consecutiveFailures >= 3))))
+            if (ppiAvailable && !full && UseSampler(samplerOnly, pictureRecovery, available, consecutiveFailures))
             {
                 try { PpiVeFrame(); sampled=true; }
                 catch (InvalidOperationException e) {
@@ -749,6 +771,7 @@ internal static class WledAmbiPpi
             if (!samplerOnly) status += String.Format(", requested {0}x{1}", TizenAmbilight.VideoPlaneCapture.ReqW, TizenAmbilight.VideoPlaneCapture.ReqH);
             status += ", WLED " + tuning.Wled;
             status += ", TV input " + (haveSource ? sourceType.ToString() : "unknown") + ", capture reopens " + nativeReopens;
+            if (ppiAvailable) status += ", sampler API " + _ppiFamily;
             if(samplerFailure!=null) status += ", " + samplerFailure + ", output suspended until a fresh frame";
             else status += full ? (hdr ? ", HDR10 PQ BT.2020" : ", SDR BT.709") :
                 pictureRecovery ? ", trying full-picture recovery" : sampled ? ", TV sampled RGB" : ", waiting for picture capture";
