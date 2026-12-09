@@ -52,6 +52,19 @@ internal static class WledAmbiPpi
     private static int _slots, _blkW, _blkH, _sleepMs, _fullW, _fullH;
     private static IntPtr _colBuf;
     private static bool _ppiReady, _ppiDead;
+    private static string _ppiInitError;
+
+    private static bool PpiVeInitFailed(string reason, IntPtr library)
+    {
+        _ppiInitError = reason;
+        if (library != IntPtr.Zero)
+        {
+            _ppiDead = true;
+            dlclose(library);
+        }
+        Console.WriteLine("ppiVe: " + reason);
+        return false;
+    }
 
     private static bool PpiVeInit()
     {
@@ -59,21 +72,27 @@ internal static class WledAmbiPpi
         if (_ppiDead) return false;   // lib nao tem a API nessa firmware: tenta uma vez so
         IntPtr lib = dlopen("/usr/lib/libvideoenhance.so", 2);
         if (lib == IntPtr.Zero) lib = dlopen("libvideoenhance.so", 1);
-        if (lib == IntPtr.Zero) { Console.WriteLine("ppiVe: dlopen fail"); return false; }
+        if (lib == IntPtr.Zero) return PpiVeInitFailed("could not load libvideoenhance.so", lib);
         IntPtr fc = dlsym(lib, "cs_ve_get_rgb_measure_condition");
         IntPtr fp = dlsym(lib, "cs_ve_set_rgb_measure_position");
         IntPtr fx = dlsym(lib, "cs_ve_get_rgb_measure_pixel");
-        if (fc == IntPtr.Zero || fp == IntPtr.Zero || fx == IntPtr.Zero)
-        { _ppiDead = true; try { dlclose(lib); } catch {} Console.WriteLine("ppiVe: dlsym fail (API ausente nesta firmware)"); return false; }
+        if (fc == IntPtr.Zero) return PpiVeInitFailed("missing cs_ve_get_rgb_measure_condition", lib);
+        if (fp == IntPtr.Zero) return PpiVeInitFailed("missing cs_ve_set_rgb_measure_position", lib);
+        if (fx == IntPtr.Zero) return PpiVeInitFailed("missing cs_ve_get_rgb_measure_pixel", lib);
         IntPtr cb = Marshal.AllocHGlobal(256);
         Marshal.Copy(new byte[256], 0, cb, 256);
         int rc = Marshal.GetDelegateForFunctionPointer<CondFn>(fc)(cb);
-        if (rc < 0) { Marshal.FreeHGlobal(cb); _ppiDead = true; try { dlclose(lib); } catch {} Console.WriteLine("ppiVe: cond rc=" + rc); return false; }
+        if (rc < 0)
+        {
+            Marshal.FreeHGlobal(cb);
+            return PpiVeInitFailed("cs_ve_get_rgb_measure_condition returned rc=" + rc, lib);
+        }
         _slots = Marshal.ReadInt32(cb, 0); _blkW = Marshal.ReadInt32(cb, 4);
         _blkH = Marshal.ReadInt32(cb, 8); _sleepMs = Marshal.ReadInt32(cb, 12);
         _fullW = Marshal.ReadInt32(cb, 16); _fullH = Marshal.ReadInt32(cb, 20);
         Marshal.FreeHGlobal(cb);
-        if (_slots <= 0 || _fullW <= 0) { _ppiDead = true; try { dlclose(lib); } catch {} Console.WriteLine("ppiVe: bad cond"); return false; }
+        if (_slots <= 0 || _fullW <= 0 || _fullH <= 0)
+            return PpiVeInitFailed("invalid sampler conditions (slots=" + _slots + " size=" + _fullW + "x" + _fullH + ")", lib);
         if (_slots > 16) _slots = 16;
         if (_sleepMs < 1) _sleepMs = 20;
         _pos = Marshal.GetDelegateForFunctionPointer<PosFn>(fp);
@@ -273,12 +292,12 @@ internal static class WledAmbiPpi
     {
         var config = tuning;
         var frame = TizenAmbilight.VideoPlaneCapture.Capture();
+        planeMilliseconds += frame.CaptureMs;
         if (!frame.HasFrame || frame.RetWidth < 384 || frame.RetHeight < 216 || frame.RetWidth > 960 || frame.RetHeight > 540)
         {
             frameStatus = frame.Status;
             return false;
         }
-        planeMilliseconds += frame.CaptureMs;
         int widthLimit = TizenAmbilight.VideoPlaneCapture.ReqW;
         int heightLimit = TizenAmbilight.VideoPlaneCapture.ReqH;
         if (nativeWidth != frame.W || nativeHeight != frame.H ||
@@ -580,22 +599,16 @@ internal static class WledAmbiPpi
 
     private static bool WantsPicture(Tuning config) { return config.Lighting == "screen" || config.Lighting == "screen-audio"; }
 
-    private static volatile bool samplerUnavailable;
     private static volatile bool pictureFrameReady;
-    private static volatile string samplerFailure;
     private static void Capture(Func<bool> wanted)
     {
         bool ppiAvailable = PpiVeInit();
-        int scans = 0, changed = 0, phase = 0;
+        int scans = 0, planeAttempts = 0, changed = 0, phase = 0;
+        string samplerFailure = null;
+        pictureFrameReady = false;
 
         frameStatus = TizenAmbilight.VideoPlaneCapture.Init();
         bool available = frameStatus == null;
-        if (!ppiAvailable && !available)
-        {
-            WriteStatus("Helper unavailable: neither full-picture nor TV video sampler API is supported");
-            samplerUnavailable = true;
-            return;
-        }
         double deadline = 0;
         var uptime = Stopwatch.StartNew();
         double retryMs = 0, nextHdrRead = 0;
@@ -665,6 +678,7 @@ internal static class WledAmbiPpi
             bool full = attempt && ReadPlane();
             if (attempt)
             {
+                planeAttempts++;
                 longestReadMs = Math.Max(longestReadMs, uptime.Elapsed.TotalMilliseconds - started);
                 if (full) {
                     pictureFrameReady = true;
@@ -704,16 +718,20 @@ internal static class WledAmbiPpi
                 }
                 if(sampled) { pictureFrameReady=true; samplerFailure=null; }
             }
-            else if(samplerOnly && !ppiAvailable)
+            else if(!full && !ppiAvailable && (samplerOnly || !available || consecutiveFailures >= 3))
             {
                 pictureFrameReady=false;
-                samplerFailure="TV color sampler unavailable: API unsupported";
+                samplerFailure="TV color sampler unavailable: "+_ppiInitError;
             }
             bool difference = false;
             var colors = latest.Colors;
             for (int i = 0; i < colors.Length && !difference; i++)
                 difference = colors[i] != previous[i];
-            if (full ? oldSignature != pictureSignature : difference) changed++;
+            if (full || sampled)
+            {
+                scans++;
+                if (full ? oldSignature != pictureSignature : difference) changed++;
+            }
             if (ppiAvailable && !full && phase % 8 == 0 && (tuning.Bars=="both" || tuning.Bars=="rows")) Rows.Probe(true);
             if (ppiAvailable && !full && phase % 8 == 4 && (tuning.Bars=="both" || tuning.Bars=="columns")) Columns.Probe(false);
             phase = (phase + 1) % 8;
@@ -721,10 +739,9 @@ internal static class WledAmbiPpi
             double remaining = deadline - uptime.Elapsed.TotalMilliseconds;
             if (remaining < -20) deadline = uptime.Elapsed.TotalMilliseconds;
             if (remaining > 0) System.Threading.Thread.Sleep((int)Math.Ceiling(remaining));
-            scans++;
             if (window.ElapsedMilliseconds < 5000) continue;
             string status = String.Format("{0}, {1} slots at {2} ms, {7} regions, capture {3:F2}/s, changed {4:F2}/s, {8} output target, top/bottom inset {5:P1}, side inset {6:P1}, plane read {9:F1}ms",
-                samplerOnly ? "Selected TV sampler" : frameStatus, _slots, _sleepMs, scans / window.Elapsed.TotalSeconds, changed / window.Elapsed.TotalSeconds, full ? (tuning.Bars=="both" || tuning.Bars=="rows" ? (double)PictureRows.Inset / pictureHeight : 0) : Rows.Inset, full ? (tuning.Bars=="both" || tuning.Bars=="columns" ? (double)PictureColumns.Inset / pictureWidth : 0) : Columns.Inset, full ? tuning.EffectiveZones : tuning.Fallback, tuning.SendHz, planeMilliseconds/scans);
+                samplerOnly ? "Selected TV sampler" : frameStatus, _slots, _sleepMs, scans / window.Elapsed.TotalSeconds, changed / window.Elapsed.TotalSeconds, full ? (tuning.Bars=="both" || tuning.Bars=="rows" ? (double)PictureRows.Inset / pictureHeight : 0) : Rows.Inset, full ? (tuning.Bars=="both" || tuning.Bars=="columns" ? (double)PictureColumns.Inset / pictureWidth : 0) : Columns.Inset, full ? tuning.EffectiveZones : tuning.Fallback, tuning.SendHz, planeAttempts == 0 ? 0 : planeMilliseconds / planeAttempts);
             status += String.Format(", plane errors {0}, fallback errors {1}, longest read {2:F0} ms, UDP errors {3}",
                 planeErrors, fallbackErrors, longestReadMs, System.Threading.Interlocked.CompareExchange(ref udpErrors,0,0));
             status += String.Format(", sample to UDP {0:F2} ms", meanSendDelayUs / 1000.0);
@@ -733,7 +750,8 @@ internal static class WledAmbiPpi
             status += ", WLED " + tuning.Wled;
             status += ", TV input " + (haveSource ? sourceType.ToString() : "unknown") + ", capture reopens " + nativeReopens;
             if(samplerFailure!=null) status += ", " + samplerFailure + ", output suspended until a fresh frame";
-            else status += full ? (hdr ? ", HDR10 PQ BT.2020" : ", SDR BT.709") : pictureRecovery ? ", trying full-picture recovery" : ", TV sampled RGB";
+            else status += full ? (hdr ? ", HDR10 PQ BT.2020" : ", SDR BT.709") :
+                pictureRecovery ? ", trying full-picture recovery" : sampled ? ", TV sampled RGB" : ", waiting for picture capture";
             status += ", saturation " + tuning.Saturation + "%, smoothing " + tuning.Smooth + " ms, sampling " + tuning.SampleMode;
             if (inputChroma > 0) status += String.Format(", zone chroma cancellation {0:F1}%",100*(1-averagedChroma/inputChroma));
             if (tuning.Lighting == "screen-audio") status += ", " + TvAudioCapture.Status(tuning);
@@ -744,6 +762,7 @@ internal static class WledAmbiPpi
             if (WantsPicture(tuning))
                 WriteStatus(status);
             scans = 0;
+            planeAttempts = 0;
             window.Restart();
         }
     }
@@ -843,7 +862,6 @@ internal static class WledAmbiPpi
                 }
                 double mix = Math.Min(1, (now - transitionStart) / 180);
                 mix = mix * mix * (3 - 2 * mix);
-                if (samplerUnavailable) return 1;
                 pictureWorker.Update(config.HasTarget && WantsPicture(config));
                 if (!config.HasTarget)
                 {
