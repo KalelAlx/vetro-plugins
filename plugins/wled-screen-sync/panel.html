@@ -190,7 +190,7 @@ function live(){
  request('live').then(function(data){
   var text=data.stdout||'';
   showResolution(text);
-  el('diagnostics').textContent=text||'Waiting for capture…';
+  el('diagnostics').textContent=(text||'Waiting for capture…')+(saved.HaButtons?'\nHome Assistant MQTT · '+(data.mqtt||'Checking'):'');
   metric(text,/(\d+) regions/,'zones');metric(text,/capture ([\d.]+)\/s/,'fps');metric(text,/changed ([\d.]+)\/s/,'changes');
   var audio=text.match(/audio level (\d+)/)||text.match(/audio rms (\d+)/)||text.match(/audio (\d+)/);
   if(audio)el('audioLevel').textContent=audio[1]+'/255';
@@ -204,7 +204,7 @@ function live(){
   if(bytes){var mb=Number(bytes[1])/1048576;el('audioBytes').textContent=(mb<1?'<1':mb.toFixed(1))+' MB';}
   else el('audioBytes').textContent='—';
   var samplerFailure=text.match(/TV color sampler (?:failed|unavailable): [^,]+/);
-  el('status').textContent=data.state==='failed'||data.state==='validation-backoff'?(text||'Capture failed. Press Start to retry.'):
+  el('status').textContent=data.state==='stopped'?'Capture stopped':data.state==='failed'||data.state==='validation-backoff'?(text||'Capture failed. Press Start to retry.'):
    samplerFailure?samplerFailure[0]+' · output suspended':
    saved.Lighting==='tv-audio'?'TV audio sync':saved.Lighting==='screen-audio'?'Screen + TV audio':saved.Lighting==='screen'?(text.indexOf('TV sampled RGB')>=0?'TV color sampler':text.indexOf('Hybrid active')>=0?'Hybrid · '+(text.indexOf('HDR10 PQ')>=0?'HDR':'SDR'):text.indexOf('HDR10 PQ')>=0?'Full picture · HDR':text.indexOf('SDR BT.709')>=0?'Full picture · SDR':'Screen sync'):'Effect active';
  }).catch(function(){showResolution('');el('status').textContent='Capture status unavailable';});

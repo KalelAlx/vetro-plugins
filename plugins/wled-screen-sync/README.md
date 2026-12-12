@@ -2,6 +2,16 @@
 
 Samples TV picture colors and sends them to a configured WLED controller over DDP (UDP 4048). Configure the controller's private IPv4 address under WLED target. Supported ranges are 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16. The default strip count is 538. Full-picture capture depends on firmware and input mode. The color sampler can provide lower resolution fallback.
 
+## Home Assistant capture buttons
+
+Connect Vetro to your broker under Home Assistant in the TV dashboard and enable MQTT discovery in Home Assistant. In Ambilight Studio, turn on **Advanced → Lighting → Home Assistant MQTT buttons** and apply settings. Look under the Vetro TV device for **Ambilight Start**, **Ambilight Stop** and **Ambilight Restart**. The buttons run the same actions as the panel. Stop leaves the shard and command listener running. Restart restarts capture only. Check Advanced capture diagnostics for the MQTT connection state.
+
+The command topic is `<Vetro prefix>/<Vetro identity>/ambilight/set`. Send `start`, `stop` or `restart` without retention. Availability is at `<Vetro prefix>/<Vetro identity>/ambilight/availability`. Restrict command publishing to trusted clients. Retained replays, duplicate deliveries and commands while another is running or within 500 ms are ignored. Disable the toggle while connected to remove discovery records.
+
+Vetro's shard API does not expose its MQTT connection. This optional integration depends on Vetro's installed service modules at `/opt/usr/apps/vetrotvapp/res/wgt/service/`. It opens a separate client using the TV’s saved broker and TLS settings with its own client ID. Credentials are never copied into shard settings. A Vetro update that moves or changes those modules could require an adapter update. Capture remains available without MQTT.
+
+## Picture capture
+
 In Advanced → Sampling, **Picture sampling resolution** requests a frame size and sets the maximum grid used by the LED zones and black-bar detector. The live readout shows both the native TV frame and the LED sampling grid. The QN85B returned 960 × 540 for all four requests. A smaller grid on this model takes effect after the native capture call.
 
 The 0.9.5 three-mode run on the QN55QN85BAFXZC verified the 16-region fallback for picture sync and PCM input from the verified Samsung playback dump in both audio modes. Native capture was unavailable in that run (rc=-2), and the reviewer separately observed rc=-1. Earlier dashboard checks saw native frames on this model under different conditions. See the [per-mode observations and ALSA listings](../../tests/manual/wled-screen-sync-qn85b.md). Game Mode and source switching can make full-picture capture unavailable.

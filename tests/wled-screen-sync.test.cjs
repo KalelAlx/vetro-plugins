@@ -309,3 +309,45 @@ test('picture settings and redundant Start keep the existing capture owner',asyn
     assert.equal(h.commands.length,count);
     assert(!h.commands.some(c=>c.includes('systemctl stop')));
 });
+
+test('Ambilight MQTT discovery, command filtering, reconnect and cleanup',async t=>{
+    const clients=[],actions=[],cfg={enabled:true,host:'broker',clientId:'tv1',topicPrefix:'living',password:'example',tls:true};
+    let refresh;
+    t.mock.method(global,'setInterval',fn=>{refresh=fn;return 1;});
+    t.mock.method(global,'clearInterval',()=>{});
+    class Client extends events.EventEmitter {
+        constructor(opts){super();clients.push(this);this.opts=opts;this.sent=[];}
+        connect(){this.emit('connect');}
+        subscribe(topic){this.topic=topic;this.emit('subscribed',{topic,accepted:true});}
+        publish(topic,value,opts){this.sent.push({topic,value,opts});}
+        close(){this.closed=true;}
+    }
+    const bridge=require('../plugins/wled-screen-sync/ha-buttons')(a=>{actions.push(a);return {ok:true};},()=>({read:()=>cfg,Client}));
+    const msg=(c,a,opts)=>c.emit('message',{topic:c.topic,payload:Buffer.from(a),...opts});
+    bridge.enable(true);
+    const c=clients[0];
+    assert.notEqual(c.opts.clientId,cfg.clientId);
+    assert.equal(c.opts.tls,true);
+    assert.equal(c.topic,'living/tv1/ambilight/set');
+    assert.deepEqual(c.sent.slice(0,3).map(x=>JSON.parse(x.value).payload_press),['start','stop','restart']);
+    assert(c.sent.every(x=>x.opts.retain));
+    assert(!JSON.stringify(c.sent).includes(cfg.password));
+    msg(c,'stop',{retained:true});msg(c,'start',{duplicate:true});msg(c,'restart',{topic:'other'});msg(c,'unsupported');
+    assert.deepEqual(actions,[]);
+    let now=100000;
+    t.mock.method(Date,'now',()=>now);
+    for(const a of ['stop','start','restart']){
+        msg(c,a);msg(c,a);
+        await new Promise(resolve=>setImmediate(resolve));now+=1000;
+    }
+    assert.deepEqual(actions,['stop','start','restart']);
+    c.emit('close');refresh();
+    assert.equal(clients.length,2);
+    msg(c,'stop');
+    bridge.stop();
+    const next=clients[1];
+    assert(next.closed && next.sent.slice(-3).every(x=>x.value===''));
+    msg(next,'start');
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(actions.length,3);
+});

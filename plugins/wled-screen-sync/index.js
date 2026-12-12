@@ -168,7 +168,46 @@ module.exports = function(ctx) {
             detail={stdout:e.message,state:'checking'};
         }).then(function(){busy=false;});
     }
+    function captureAction(action){
+        if(!active)throw Error('Ambilight Studio is disabled');
+        if(action==='stop'){
+            var stopEpoch=++epoch;
+            nextValidation=0;
+            captureEnabled=false;resetBudget();clearHeartbeat();clearRuntime();
+            detail={stdout:'Capture stopping',state:'stopping'};
+            return queue(stopUnit).then(function(){
+                if(stopEpoch===epoch){
+                    clearRuntime();
+                    detail={stdout:'Capture stopped',state:'stopped'};
+                }
+                return {ok:stopEpoch===epoch,state:detail.state};
+            },function(e){stopFailed(stopEpoch,e);throw e;});
+        } else if(action==='start' || action==='restart'){
+            if(action==='start' && shouldRun() && detail.state!=='stop-failed'){
+                return Promise.resolve({ok:true,state:detail.state||'active'});
+            }
+            if(!active || !hasTarget())throw Error('Enable the Shard and select a WLED target first');
+            var generation=++epoch;
+            nextValidation=0;validationFailures=0;
+            captureEnabled=false;clearHeartbeat();clearRuntime();
+            if(action==='restart'){
+                detail={stdout:'Capture stopping',state:'stopping'};
+            } else detail={stdout:'Validating WLED controller',state:'checking'};
+            return queue(function(){if(generation===epoch)return stopUnit();}).then(function(){
+                if(generation!==epoch)return;
+                if(action==='restart'){
+                    fs.writeFileSync(recoveryFile+'.tmp',String(Date.now()+8000));
+                    fs.renameSync(recoveryFile+'.tmp',recoveryFile);
+                }
+                return startAfterValidation(generation);
+            }).then(function(){
+                return {ok:generation===epoch && captureEnabled && !failures && detail.state!=='checking',state:detail.state||'active'};
+            },function(e){stopFailed(generation,e);throw e;});
+        } else throw Error('Unknown capture action');
+    }
+    var buttons=require('./ha-buttons')(captureAction);
     function syncMode(next,previous){
+        buttons.enable(active && next.HaButtons===true);
         if(next.Wled===previous.Wled)return;
         if(!hasTarget()){
             var generation=++epoch;
@@ -177,7 +216,7 @@ module.exports = function(ctx) {
             return queue(stopUnit).catch(function(e){stopFailed(generation,e);});
         }else if(active && captureEnabled){resetBudget();tickRuntime();check(true);}
     }
-    var settingsRoute = require("./settings.js")(ctx,function(){return detail;},syncMode);
+    var settingsRoute = require("./settings.js")(ctx,function(){return Object.assign({},detail,{mqtt:buttons.status()});},syncMode);
     function json(res,value,code) {
         res.writeHead(code || 200,{'Content-Type':'application/json','Cache-Control':'no-store'});
         res.end(JSON.stringify(value));
@@ -205,40 +244,7 @@ module.exports = function(ctx) {
             try {
                 var body=Buffer.concat(chunks).toString('utf8');
                 var action=JSON.parse(body).action;
-                if(action==='stop'){
-                    var stopEpoch=++epoch;
-                    nextValidation=0;
-                    captureEnabled=false;resetBudget();clearHeartbeat();clearRuntime();
-                    detail={stdout:'Capture stopping',state:'stopping'};
-                    queue(stopUnit).then(function(){
-                        if(stopEpoch===epoch){
-                            clearRuntime();
-                            detail={stdout:'Capture stopped',state:'stopped'};
-                        }
-                        json(res,{ok:stopEpoch===epoch,state:detail.state});
-                    },function(e){stopFailed(stopEpoch,e);json(res,{error:e.message},500);});
-                } else if(action==='start' || action==='restart'){
-                    if(action==='start' && shouldRun() && detail.state!=='stop-failed'){
-                        json(res,{ok:true,state:detail.state||'active'});return;
-                    }
-                    if(!active || !hasTarget())throw Error('Enable the Shard and select a WLED target first');
-                    var generation=++epoch;
-                    nextValidation=0;validationFailures=0;
-                    captureEnabled=false;clearHeartbeat();clearRuntime();
-                    if(action==='restart'){
-                        detail={stdout:'Capture stopping',state:'stopping'};
-                    } else detail={stdout:'Validating WLED controller',state:'checking'};
-                    queue(function(){if(generation===epoch)return stopUnit();}).then(function(){
-                        if(generation!==epoch)return;
-                        if(action==='restart'){
-                            fs.writeFileSync(recoveryFile+'.tmp',String(Date.now()+8000));
-                            fs.renameSync(recoveryFile+'.tmp',recoveryFile);
-                        }
-                        return startAfterValidation(generation);
-                    }).then(function(){
-                        json(res,{ok:generation===epoch && captureEnabled && !failures && detail.state!=='checking',state:detail.state||'active'});
-                    },function(e){stopFailed(generation,e);json(res,{error:e.message},500);});
-                } else throw Error('Unknown capture action');
+                captureAction(action).then(function(result){json(res,result);},function(e){json(res,{error:e.message},500);});
             } catch(e){json(res,{error:e.message},400);}
         });
         return true;
@@ -255,6 +261,7 @@ module.exports = function(ctx) {
             writeAsset('Colour.dll',new Buffer(fs.readFileSync(path.join(__dirname,'payload.b64'),'utf8'),'base64'));
             writeAsset('Colour.runtimeconfig.json',fs.readFileSync(path.join(__dirname,'Colour.runtimeconfig.json'),'utf8'));
             writeAsset('Colour.deps.json',fs.readFileSync(path.join(__dirname,'Colour.deps.json'),'utf8'));
+            buttons.enable(settings().HaButtons===true);
             hdrTimer=setInterval(tickRuntime,2000);timer=setInterval(poll,5000);
             return startAfterValidation(startEpoch);
         },function(e){stopFailed(startEpoch,e);throw e;});
@@ -262,6 +269,7 @@ module.exports = function(ctx) {
         var generation=++epoch, helperStopped=false;
         nextValidation=0;
         active=false;captureEnabled=false;clearInterval(timer);clearInterval(hdrTimer);timer=null;hdrTimer=null;
+        buttons.stop();
         settingsRoute.pause();
         clearHeartbeat();clearRuntime();
         detail={stdout:'Capture stopping',state:'stopping'};

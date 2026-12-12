@@ -12,6 +12,14 @@
   "hint": "Screen + TV audio combines the picture and live TV sound."
  },
  {
+  "group": "Lighting",
+  "key": "HaButtons",
+  "type": "toggle",
+  "default": false,
+  "label": "Home Assistant MQTT buttons",
+  "hint": "Publish Start, Stop and Restart under the Vetro TV device using Vetro’s saved broker connection settings. Allow only trusted publishers."
+ },
+ {
   "group": "TV audio",
   "key": "AudioSampling",
   "label": "Audio profile",
