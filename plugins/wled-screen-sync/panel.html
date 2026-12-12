@@ -206,7 +206,7 @@ function live(){
   var samplerFailure=text.match(/TV color sampler (?:failed|unavailable): [^,]+/);
   el('status').textContent=data.state==='failed'||data.state==='validation-backoff'?(text||'Capture failed. Press Start to retry.'):
    samplerFailure?samplerFailure[0]+' · output suspended':
-   saved.Lighting==='tv-audio'?'TV audio sync':saved.Lighting==='screen-audio'?'Screen + TV audio':saved.Lighting==='screen'?(text.indexOf('TV sampled RGB')>=0?'TV color sampler':text.indexOf('HDR10 PQ')>=0?'Full picture · HDR':text.indexOf('SDR BT.709')>=0?'Full picture · SDR':'Screen sync'):'Effect active';
+   saved.Lighting==='tv-audio'?'TV audio sync':saved.Lighting==='screen-audio'?'Screen + TV audio':saved.Lighting==='screen'?(text.indexOf('TV sampled RGB')>=0?'TV color sampler':text.indexOf('Hybrid active')>=0?'Hybrid · '+(text.indexOf('HDR10 PQ')>=0?'HDR':'SDR'):text.indexOf('HDR10 PQ')>=0?'Full picture · HDR':text.indexOf('SDR BT.709')>=0?'Full picture · SDR':'Screen sync'):'Effect active';
  }).catch(function(){showResolution('');el('status').textContent='Capture status unavailable';});
 }
 function preview(){

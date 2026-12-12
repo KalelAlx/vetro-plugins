@@ -42,6 +42,86 @@ class Checks
         File.WriteAllText(Path.Combine(card,"id"),"USBMic");
         Require(TvAudioCapture.PlaybackDevice(root) == null);
     }
+    static void HybridChecks()
+    {
+        var plane=new byte[538*3];
+        var output=new byte[plane.Length];
+        var rgb=new int[12];
+        var anchor=new int[12];
+        Array.Fill(plane,(byte)100);
+        rgb[0]=11;
+        Require(!WledAmbiPpi.Fuse(plane,anchor,rgb,output,"average"));
+        rgb[0]=64;
+        Require(WledAmbiPpi.Fuse(plane,anchor,rgb,output,"average"));
+        Require(output[85*3]>100 && output[0]==100 && output[172*3]==100);
+        Require(!WledAmbiPpi.Fuse(plane,anchor,rgb,output,"side"));
+        Require(!WledAmbiPpi.Fuse(plane,anchor,rgb,output,"whole"));
+        rgb[3]=64;
+        int corner=100;
+        for(int d=0;d<=255;d++)
+        {
+            rgb[6]=d;
+            WledAmbiPpi.Fuse(plane,anchor,rgb,output,"average");
+            Require(Math.Abs(output[0]-corner)<=1 && output[0]<=116);
+            if(d<=12 || d>=120)Require(output[0]==100);
+            corner=output[0];
+        }
+        Array.Fill(rgb,64);
+        Require(WledAmbiPpi.Fuse(plane,anchor,rgb,output,"whole") && output[0]==output[537*3]);
+        Array.Fill(rgb,255);
+        Require(!WledAmbiPpi.Fuse(plane,anchor,rgb,output,"average") && output[0]==100);
+        Require(!WledAmbiPpi.Fuse(plane,rgb,anchor,output,"average") && output[0]==100);
+        Require(!WledAmbiPpi.MajorTransition(plane,output));
+        Array.Fill(output,(byte)0);
+        Require(WledAmbiPpi.MajorTransition(plane,output) && WledAmbiPpi.MajorTransition(output,plane));
+        Require(!WledAmbiPpi.Fuse(plane,rgb,rgb,output,"average"));
+        Console.WriteLine("PASS Hybrid noise, locality, agreement, bounds and reset");
+    }
+    static void SamplerBackoffAndInterpolation()
+    {
+        foreach (int n in new[] { 4, 8, 16 })
+        {
+            var clockwise = WledAmbiPpi.SamplerOrder(n, false);
+            for (int i = 0; i < n; i++) Require(clockwise[i] == i);
+            var edges = new int[n*3];
+            Require(WledAmbiPpi.EdgePeak(edges,n,true) == 0);
+            edges[0] = 19;
+            edges[n*3-1] = 20;
+            Require(WledAmbiPpi.EdgePeak(edges,n,true) == 19);
+            Require(WledAmbiPpi.EdgePeak(edges,n,false) == 20);
+            edges[n*3/2+1] = 20;
+            Require(WledAmbiPpi.EdgePeak(edges,n,true) == 20);
+            var order = WledAmbiPpi.SamplerOrder(n);
+            var seen = new bool[n];
+            Require(order.Length == n);
+            for (int i = 0; i < n; i++)
+            {
+                Require(!seen[order[i]]);
+                seen[order[i]] = true;
+                if (i % 2 == 1) Require(order[i] == order[i-1] + n/2);
+            }
+            int top = n == 16 ? 5 : n/4;
+            Require(order[0] < top && order[2] >= top && order[2] < n/2);
+            if (n == 8) Require(order[4] < top && order[6] >= top && order[6] < n/2);
+        }
+        int[] rgb = { 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255 };
+        int[] spots = { 2, 1, 1, 1 };
+        var blocks = WledAmbiPpi.MapRegions(rgb, spots, false);
+        var blend = WledAmbiPpi.MapRegions(rgb, spots, true);
+        var reuse = new byte[blend.Length];
+        Require(Object.ReferenceEquals(reuse,WledAmbiPpi.MapRegions(rgb,spots,true,reuse)));
+        for(int j=0;j<reuse.Length;j++) Require(reuse[j]==blend[j]);
+        Require(blocks[85*3] == 0 && blocks[86*3] == 255);
+        Require(blend[85*3] > 0 && blend[86*3] < 255);
+        Require(blend[171*3] == 255 && blend[172*3] == 0 && blend[172*3+1] == 255);
+        Require(WledAmbiPpi.NativeRetryDelay(2, true) == 0);
+        Require(WledAmbiPpi.NativeRetryDelay(3, true) == 5000);
+        Require(WledAmbiPpi.NativeRetryDelay(4, true) == 10000);
+        Require(WledAmbiPpi.NativeRetryDelay(10, true) == 20000);
+        Require(WledAmbiPpi.NativeRetryDelay(10, false) == 500);
+        Console.WriteLine("PASS sampler retry backoff and edge interpolation");
+    }
+
     static void SamplerCompatibility()
     {
         foreach (string family in new[] { "ppi_ve", "ve", "cs_ve" })
@@ -112,8 +192,18 @@ class Checks
         Require(starts==1 && releases==0);
         finish.Set();Require(released.Wait(2000));
         Require(SpinWait.SpinUntil(()=>{worker.Update(true);return Volatile.Read(ref starts)>=2;},2000));
-        worker.Update(false);
-        Require(SpinWait.SpinUntil(()=>Volatile.Read(ref releases)>=2,2000));
+        worker.Shutdown();
+        Require(starts==2 && releases==2);
+        worker.Update(true);
+        Require(starts==2);
+        inside.Reset();finish.Reset();released.Reset();
+        var blocked=new PictureWorker(wanted=>{inside.Set();finish.Wait();Require(!wanted());},()=>released.Set());
+        blocked.Update(true);Require(inside.Wait(2000));
+        var drain=new Thread(blocked.Shutdown);
+        drain.Start();
+        Require(!drain.Join(50) && !released.IsSet);
+        finish.Set();Require(drain.Join(2000) && released.IsSet);
+        blocked.Shutdown();
     }
     static void CombinedDynamics()
     {
@@ -149,6 +239,26 @@ class Checks
         var fallback = new Tuning();
         var loaded = Tuning.ReadFrom(cfgPath, fallback);
         Require(loaded != fallback);
+        Require(loaded.InterleaveSampler != false);
+        File.WriteAllText(cfgPath, minJson.Insert(1, "\"InterleaveSampler\":false,"));
+        Require(Tuning.ReadFrom(cfgPath, fallback).InterleaveSampler == false);
+        Require(loaded.SamplerDelay(20) == 20);
+        Require(new Tuning {SamplerSpeed="stable"}.SamplerDelay(20)==33);
+        Require(new Tuning {SamplerSpeed="stable"}.SamplerDelay(40)==40);
+        var v=new WledAmbiPpi.SlotValidator();
+        Require(WledAmbiPpi.SlotValidator.Suspicious(1,70));
+        Require(!WledAmbiPpi.SlotValidator.Suspicious(1,1));
+        Require(WledAmbiPpi.SlotValidator.Suspicious(45,80));
+        v.Observe(true,true);Require(v.Delay==16);
+        v.Observe(true,true);Require(v.Delay==33 && v.Rejected==2);
+        for(int j=0;j<127;j++)v.Observe(false,false);
+        Require(v.Delay==33);
+        v.Observe(false,false);Require(v.Delay==16);
+        v.Reset();Require(v.Rejected==0 && v.Rechecks==0);
+        Require(new Tuning { SamplerSpeed = "fast" }.SamplerDelay(20) == 16);
+        Require(new Tuning { SamplerSpeed = "experimental" }.SamplerDelay(20) == 12);
+        Require(new Tuning { SamplerSpeed = "fast" }.SamplerDelay(10) == 10);
+        Require(new Tuning { SamplerSpeed = "unknown" }.SamplerDelay(30) == 30);
         Require(loaded.AudioBlend == 35);
         Require(loaded.AudioSensitivity == 100);
         Require(loaded.Protocol == "ddp");
@@ -218,7 +328,7 @@ class Checks
     static void Main()
     {
         string tmp=Directory.CreateTempSubdirectory().FullName;
-        try {SamplerCompatibility();SamplingResolution();CombinedDynamics();Identity(tmp);Ownership();TuningAndRuntimeSafety(tmp);Console.WriteLine("PASS device identity, tuning safety, and single-owner capture lifecycle");}
+        try {HybridChecks();SamplerBackoffAndInterpolation();SamplerCompatibility();SamplingResolution();CombinedDynamics();Identity(tmp);Ownership();TuningAndRuntimeSafety(tmp);Console.WriteLine("PASS device identity, tuning safety, and single-owner capture lifecycle");}
         finally {Directory.Delete(tmp,true);}
     }
 }

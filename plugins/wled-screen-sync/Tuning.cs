@@ -34,6 +34,16 @@ internal sealed class Tuning
     [DataMember(IsRequired=true)] public int CaptureHz = 60;
     [DataMember(IsRequired=true)] public int SendHz = 62;
     [DataMember(IsRequired=true)] public string Source = "auto";
+    [DataMember] public string SamplerSpeed = "compatible";
+    internal int SamplerDelay(int reported)
+    {
+        if (SamplerSpeed == "stable" || SamplerSpeed == "adaptive") return Math.Max(33,reported);
+        if (SamplerSpeed == "fast") return Math.Min(reported, 16);
+        if (SamplerSpeed == "experimental") return Math.Min(reported, 12);
+        return reported;
+    }
+    [DataMember] public bool? InterleaveSampler;
+    [DataMember] public bool InterpolateSampler;
     [DataMember(IsRequired=true)] public int Fallback = 16;
     [DataMember(IsRequired=true)] public string Bars = "both";
     [DataMember(IsRequired=true)] public int Depth = 16;

@@ -341,6 +341,7 @@
   "default": "auto",
   "options": {
    "auto": "Full picture with fallback",
+   "hybrid": "Hybrid (full picture + TV sampler)",
    "sampler": "TV color sampler only"
   }
  },
@@ -355,6 +356,36 @@
    16
   ],
   "hint": "Fewer zones refresh each sampled position more often."
+ },
+ {
+  "group": "Sampling",
+  "key": "SamplerSpeed",
+  "label": "Sampler speed",
+  "default": "compatible",
+  "options": {
+   "adaptive": "Adaptive (validate readings)",
+   "stable": "Stable (33 ms minimum)",
+   "compatible": "Compatible (TV default)",
+   "fast": "Fast (16 ms)",
+   "experimental": "Experimental (12 ms)"
+  },
+  "hint": "Adaptive checks suspect colors before sending them. Stable waits longer for every reading. Hybrid edge probes use the stable wait for both options."
+ },
+ {
+  "group": "Sampling",
+  "key": "InterleaveSampler",
+  "label": "Interleave sampler zones",
+  "type": "toggle",
+  "default": true,
+  "hint": "Alternate between opposite edges for quicker updates around the screen. Turn off to sample clockwise."
+ },
+ {
+  "group": "Sampling",
+  "key": "InterpolateSampler",
+  "label": "Blend between sampler zones",
+  "type": "toggle",
+  "default": false,
+  "hint": "Blend neighboring colors along each edge when using the TV color sampler."
  },
  {
   "group": "Sampling",

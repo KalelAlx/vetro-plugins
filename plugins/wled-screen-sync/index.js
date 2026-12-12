@@ -33,14 +33,18 @@ module.exports = function(ctx) {
             throw e;
         }
     }
+    // Revoking the heartbeat asks the output loop to drain its worker.
+    // Never signal an in-flight Samsung read or reuse an ambiguous unit.
     function stopUnit(){
-        return ctx.execute('systemctl stop '+unit,5000).then(function(result){
-            if(result.timed_out)throw Error('Capture stop timed out');
-            if(result.exit_code===0)return;
-            return ctx.execute('systemctl show --property=LoadState '+unit,3000).then(function(status){
-                if(!status.timed_out && status.exit_code===0 && (status.stdout||'').trim()==='LoadState=not-found')return;
-                throw Error('Could not stop capture helper (exit '+result.exit_code+')');
-            });
+        clearHeartbeat();
+        var cmd='i=0; while [ "$i" -lt 32 ]; do '+
+            'state=$(systemctl show -p ActiveState -p MainPID '+unit+' 2>/dev/null); '+
+            'case "$state" in *MainPID=0*) case "$state" in *ActiveState=inactive*|*ActiveState=failed*) echo stopped; exit 0;; esac;; esac; '+
+            'if [ -z "$state" ] && [ "$(systemctl show -p LoadState '+unit+' 2>/dev/null)" = "LoadState=not-found" ]; then echo stopped; exit 0; fi; '+
+            'i=$((i+1)); sleep 0.1; done; exit 1';
+        return ctx.execute(cmd,5000).then(function(result){
+            if(result.timed_out || result.exit_code!==0 || (result.stdout||'').trim()!=='stopped')
+                throw Error('Capture stop timed out waiting for the previous helper to exit');
         });
     }
     function stopFailed(generation,error){
@@ -135,9 +139,14 @@ module.exports = function(ctx) {
             return ctx.execute('systemctl is-active '+unit+' || true',3000).then(function(r){
                 if(generation!==epoch || !shouldRun())return;
                 if(r.timed_out || r.exit_code!==0)throw Error('Unit status unavailable');
-                if((r.stdout||'').trim()==='active'){
+                var state=(r.stdout||'').trim();
+                if(state==='active'){
                     if(startedAt && Date.now()-startedAt>=15000){failures=0;startedAt=0;}
                     detail=readRuntime();
+                    return;
+                }
+                if(['inactive','failed','unknown'].indexOf(state)<0){
+                    detail={stdout:'Waiting for capture service transition',state:'checking'};
                     return;
                 }
                 if(startedAt){failure('Helper exited during startup');return;}
@@ -209,6 +218,9 @@ module.exports = function(ctx) {
                         json(res,{ok:stopEpoch===epoch,state:detail.state});
                     },function(e){stopFailed(stopEpoch,e);json(res,{error:e.message},500);});
                 } else if(action==='start' || action==='restart'){
+                    if(action==='start' && shouldRun() && detail.state!=='stop-failed'){
+                        json(res,{ok:true,state:detail.state||'active'});return;
+                    }
                     if(!active || !hasTarget())throw Error('Enable the Shard and select a WLED target first');
                     var generation=++epoch;
                     nextValidation=0;validationFailures=0;
@@ -216,7 +228,7 @@ module.exports = function(ctx) {
                     if(action==='restart'){
                         detail={stdout:'Capture stopping',state:'stopping'};
                     } else detail={stdout:'Validating WLED controller',state:'checking'};
-                    queue(function(){if(action==='restart' && generation===epoch)return stopUnit();}).then(function(){
+                    queue(function(){if(generation===epoch)return stopUnit();}).then(function(){
                         if(generation!==epoch)return;
                         if(action==='restart'){
                             fs.writeFileSync(recoveryFile+'.tmp',String(Date.now()+8000));
@@ -233,16 +245,19 @@ module.exports = function(ctx) {
     }
     return {route:route,start:function(){
         ensureRuntimeDir();
-        writeAsset('Colour.dll',new Buffer(fs.readFileSync(path.join(__dirname,'payload.b64'),'utf8'),'base64'));
-        writeAsset('Colour.runtimeconfig.json',fs.readFileSync(path.join(__dirname,'Colour.runtimeconfig.json'),'utf8'));
-        writeAsset('Colour.deps.json',fs.readFileSync(path.join(__dirname,'Colour.deps.json'),'utf8'));
         var startEpoch=++epoch;
         active=true;captureEnabled=false;resetBudget();
         validationFailures=0;nextValidation=0;
         clearInterval(timer);clearInterval(hdrTimer);timer=null;hdrTimer=null;
         clearHeartbeat();clearRuntime();
-        hdrTimer=setInterval(tickRuntime,2000);timer=setInterval(poll,5000);
-        return startAfterValidation(startEpoch);
+        return queue(stopUnit).then(function(){
+            if(!active || startEpoch!==epoch)return;
+            writeAsset('Colour.dll',new Buffer(fs.readFileSync(path.join(__dirname,'payload.b64'),'utf8'),'base64'));
+            writeAsset('Colour.runtimeconfig.json',fs.readFileSync(path.join(__dirname,'Colour.runtimeconfig.json'),'utf8'));
+            writeAsset('Colour.deps.json',fs.readFileSync(path.join(__dirname,'Colour.deps.json'),'utf8'));
+            hdrTimer=setInterval(tickRuntime,2000);timer=setInterval(poll,5000);
+            return startAfterValidation(startEpoch);
+        },function(e){stopFailed(startEpoch,e);throw e;});
     },stop:function(){
         var generation=++epoch, helperStopped=false;
         nextValidation=0;

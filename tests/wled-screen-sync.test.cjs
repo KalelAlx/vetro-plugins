@@ -77,7 +77,7 @@ function harness(t, initial) {
         return req;
     });
     return {ctx:{dir,config:{get:()=>structuredClone(data),set:v=>{data=structuredClone(v);}},
-        execute:async cmd=>{commands.push(cmd);return {exit_code:0,stdout:'inactive'};}},
+        execute:async cmd=>{commands.push(cmd);return {exit_code:0,stdout:cmd.includes('MainPID')?'stopped':'inactive'};}},
         writes,commands,requests,power,fail:v=>{failRestore=v;},
         rejectPowerOn:host=>{rejectPowerOn=host;},rejectInfo:host=>{rejectInfo=host;}};
 }
@@ -267,10 +267,10 @@ test('a rejected replacement leaves the original powered on and keeps its snapsh
 
 test('capture stop and restart failures revoke the heartbeat and report failure', async t => {
     const h=harness(t,{Wled:'192.168.2.1',Lighting:'tv-audio'});
-    let timedOut=false;
+    let timedOut=false,blocked=false;
     h.ctx.execute=async cmd=>{
         h.commands.push(cmd);
-        if(cmd.startsWith('systemctl stop'))return {exit_code:timedOut?0:1,timed_out:timedOut};
+        if(cmd.includes('MainPID'))return {exit_code:blocked?1:0,timed_out:timedOut,stdout:blocked?'':'stopped'};
         return {exit_code:0,stdout:'active'};
     };
     const shard=require('../plugins/wled-screen-sync')(h.ctx);
@@ -278,11 +278,15 @@ test('capture stop and restart failures revoke the heartbeat and report failure'
     await shard.start();
     const heartbeat=path.join(h.ctx.dir,'runtime','capture-heartbeat');
     assert(fs.existsSync(heartbeat));
+    blocked=true;
     const restart=await routeCall(shard.route,'POST','capture-action',{action:'restart'});
     assert.equal(restart.code,500);
     assert.equal(shard.status().state,'stop-failed');
     assert(!fs.existsSync(heartbeat));
     assert(!h.commands.some(command=>command.includes('systemd-run')));
+    assert.equal((await routeCall(shard.route,'POST','capture-action',{action:'start'})).code,500);
+    assert(!fs.existsSync(heartbeat));
+    blocked=false;
     assert.equal((await routeCall(shard.route,'POST','capture-action',{action:'start'})).body.ok,true);
     assert(fs.existsSync(heartbeat));
     timedOut=true;
@@ -290,4 +294,18 @@ test('capture stop and restart failures revoke the heartbeat and report failure'
     assert.equal(stop.code,500);
     assert.match(stop.body.error,/timed out/);
     assert(!fs.existsSync(heartbeat));
+});
+
+test('picture settings and redundant Start keep the existing capture owner',async t=>{
+    const h=harness(t,{Wled:'192.168.2.1',Lighting:'screen'});
+    const shard=require('../plugins/wled-screen-sync')(h.ctx);
+    t.after(()=>shard.stop());
+    await shard.start();
+    const count=h.commands.length;
+    for(const patch of [{Smooth:12},{Source:'sampler'},{Source:'hybrid'},{SamplerSpeed:'adaptive'}]){
+        assert.equal((await routeCall(shard.route,'POST','settings',patch)).code,200);
+    }
+    await routeCall(shard.route,'POST','capture-action',{action:'start'});
+    assert.equal(h.commands.length,count);
+    assert(!h.commands.some(c=>c.includes('systemctl stop')));
 });
