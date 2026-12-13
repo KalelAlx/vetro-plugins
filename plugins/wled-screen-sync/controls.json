@@ -13,11 +13,53 @@
  },
  {
   "group": "Lighting",
-  "key": "HaButtons",
-  "type": "toggle",
-  "default": false,
-  "label": "Home Assistant MQTT buttons",
-  "hint": "Publish Start, Stop and Restart under the Vetro TV device using Vetro’s saved broker connection settings. Allow only trusted publishers."
+  "key": "Brightness",
+  "label": "LED brightness",
+  "default": 100,
+  "min": 0,
+  "max": 100,
+  "unit": "%",
+  "hint": "Scales the colors sent by Ambilight Studio."
+ },
+ {
+  "group": "Lighting",
+  "key": "Blend",
+  "label": "Color blending",
+  "default": 0,
+  "min": 0,
+  "max": 100,
+  "unit": "%",
+  "hint": "From individual zones to one color across the strip."
+ },
+ {
+  "group": "Lighting",
+  "key": "Glow",
+  "label": "Minimum glow",
+  "default": 0,
+  "min": 0,
+  "max": 100,
+  "unit": "%",
+  "hint": "Lift dark areas after black cutoff. Set to zero for true black."
+ },
+ {
+  "group": "Lighting",
+  "key": "Smooth",
+  "label": "Smoothing time",
+  "default": 125,
+  "min": 0,
+  "max": 3000,
+  "unit": "ms",
+  "hint": "Higher values soften transitions. Zero responds immediately."
+ },
+ {
+  "group": "TV audio",
+  "key": "AudioBlend",
+  "label": "Combined audio intensity",
+  "default": 35,
+  "min": 0,
+  "max": 100,
+  "unit": "%",
+  "hint": "Set to zero for picture only. Blended lighting also smooths audio accents."
  },
  {
   "group": "TV audio",
@@ -42,16 +84,6 @@
    "balanced": "Full-range loudness",
    "music": "Rhythmic accents"
   }
- },
- {
-  "group": "TV audio",
-  "key": "CustomThreshold",
-  "label": "Accent trigger threshold",
-  "default": 29,
-  "min": 10,
-  "max": 90,
-  "unit": "%",
-  "hint": "Higher values require a sharper rise above recent audio energy."
  },
  {
   "group": "TV audio",
@@ -157,7 +189,7 @@
  {
   "group": "TV audio",
   "key": "PictureAudioReaction",
-  "label": "Profile effect",
+  "label": "Custom effect",
   "default": "intensity",
   "options": {
    "intensity": "Picture intensity only",
@@ -168,6 +200,16 @@
    "ambient": "Ambient color"
   },
   "hint": "Each effect uses the sampled screen colors. Picture intensity only changes brightness across the whole strip."
+ },
+ {
+  "group": "TV audio",
+  "key": "CustomThreshold",
+  "label": "Accent trigger threshold",
+  "default": 29,
+  "min": 10,
+  "max": 90,
+  "unit": "%",
+  "hint": "Higher values require a sharper rise above recent audio energy."
  },
  {
   "group": "TV audio",
@@ -189,161 +231,7 @@
   "hint": "Longer values calm rapid level changes and hold the light response longer."
  },
  {
-  "group": "TV audio",
-  "key": "AudioBlend",
-  "label": "Combined audio intensity",
-  "default": 35,
-  "min": 0,
-  "max": 100,
-  "unit": "%",
-  "hint": "At 100%, picture colors appear only where the reaction lights the strip. Lower values blend in the rest of the picture."
- },
- {
-  "group": "Display",
-  "key": "UiView",
-  "label": "Settings view",
-  "default": "simple",
-  "options": {
-   "simple": "Simple",
-   "advanced": "Advanced"
-  }
- },
- {
-  "group": "WLED target",
-  "key": "Protocol",
-  "label": "Receiver protocol",
-  "default": "ddp",
-  "options": {
-   "ddp": "DDP · RGB",
-   "dnrgb": "WLED UDP · DNRGB"
-  }
- },
- {
-  "group": "Color",
-  "key": "Hdr",
-  "label": "HDR decoding",
-  "default": "auto",
-  "options": {
-   "auto": "Follow TV",
-   "on": "Force HDR10",
-   "off": "Force SDR"
-  },
-  "hint": "Applies to full-picture capture. The fallback already supplies RGB."
- },
- {
-  "group": "Color",
-  "key": "Saturation",
-  "label": "Saturation",
-  "default": 100,
-  "min": 0,
-  "max": 200,
-  "unit": "%"
- },
- {
-  "group": "Color",
-  "key": "Brightness",
-  "label": "LED brightness",
-  "default": 100,
-  "min": 0,
-  "max": 100,
-  "unit": "%",
-  "hint": "Scales the colors sent by Ambilight Studio."
- },
- {
-  "group": "Color",
-  "key": "Gamma",
-  "label": "Output gamma",
-  "default": 100,
-  "min": 50,
-  "max": 250,
-  "unit": "×100",
-  "hint": "100 is neutral. Higher values darken midtones."
- },
- {
-  "group": "Color",
-  "key": "Reference",
-  "label": "HDR reference white",
-  "default": 203,
-  "min": 100,
-  "max": 1000,
-  "unit": "nits",
-  "hint": "Higher values preserve more highlight detail."
- },
- {
-  "group": "Color",
-  "key": "Black",
-  "label": "Black cutoff",
-  "default": 0,
-  "min": 0,
-  "max": 40,
-  "unit": "/255",
-  "hint": "Switch a zone off when all three channels are at or below this level."
- },
- {
-  "group": "White balance",
-  "key": "Red",
-  "label": "Red gain",
-  "default": 100,
-  "min": 0,
-  "max": 150,
-  "unit": "%"
- },
- {
-  "group": "White balance",
-  "key": "Green",
-  "label": "Green gain",
-  "default": 100,
-  "min": 0,
-  "max": 150,
-  "unit": "%"
- },
- {
-  "group": "White balance",
-  "key": "Blue",
-  "label": "Blue gain",
-  "default": 100,
-  "min": 0,
-  "max": 150,
-  "unit": "%"
- },
- {
-  "group": "Motion",
-  "key": "Smooth",
-  "label": "Smoothing time",
-  "default": 125,
-  "min": 0,
-  "max": 500,
-  "unit": "ms"
- },
- {
-  "group": "Motion",
-  "key": "CaptureHz",
-  "label": "Full-picture capture target",
-  "default": 60,
-  "min": 5,
-  "max": 60,
-  "unit": "FPS"
- },
- {
-  "group": "Motion",
-  "key": "ImmediatePicture",
-  "type": "toggle",
-  "default": false,
-  "label": "Send picture immediately",
-  "hint": "Send fresh picture samples as soon as they are ready. Between samples, the stream target controls audio and smoothing updates."
- },
- {
-  "group": "Motion",
-  "key": "SendHz",
-  "label": "WLED stream target",
-  "default": 62,
-  "min": 5,
-  "max": 62,
-  "unit": "FPS",
-  "hint": "Controls the TV sender. Actual strip refresh depends on WLED."
- },
- {
-  "group": "Sampling",
+  "group": "Capture",
   "key": "Source",
   "label": "Capture mode",
   "default": "auto",
@@ -354,49 +242,7 @@
   }
  },
  {
-  "group": "Sampling",
-  "key": "Fallback",
-  "label": "Fallback zones",
-  "default": 16,
-  "choices": [
-   4,
-   8,
-   16
-  ],
-  "hint": "Fewer zones refresh each sampled position more often."
- },
- {
-  "group": "Sampling",
-  "key": "SamplerSpeed",
-  "label": "Sampler speed",
-  "default": "compatible",
-  "options": {
-   "adaptive": "Adaptive (validate readings)",
-   "stable": "Stable (33 ms minimum)",
-   "compatible": "Compatible (TV default)",
-   "fast": "Fast (16 ms)",
-   "experimental": "Experimental (12 ms)"
-  },
-  "hint": "Adaptive checks suspect colors before sending them. Stable waits longer for every reading. Hybrid edge probes use the stable wait for both options."
- },
- {
-  "group": "Sampling",
-  "key": "InterleaveSampler",
-  "label": "Interleave sampler zones",
-  "type": "toggle",
-  "default": true,
-  "hint": "Alternate between opposite edges for quicker updates around the screen. Turn off to sample clockwise."
- },
- {
-  "group": "Sampling",
-  "key": "InterpolateSampler",
-  "label": "Blend between sampler zones",
-  "type": "toggle",
-  "default": false,
-  "hint": "Blend neighboring colors along each edge when using the TV color sampler."
- },
- {
-  "group": "Sampling",
+  "group": "Capture",
   "key": "Bars",
   "label": "Black-bar detection",
   "default": "both",
@@ -408,86 +254,23 @@
   }
  },
  {
-  "group": "Sampling",
+  "group": "Capture",
   "key": "SampleMode",
   "label": "Zone color sampling",
   "default": "average",
   "options": {
-   "edge": "Outer edge",
-   "average": "Four-point average",
+   "average": "Color-aware average",
    "median": "Median",
    "inner": "Inner edge",
    "weighted": "Edge-weighted",
-   "whole": "Whole-strip average",
    "accent": "Color accent",
    "highlight": "Highlight",
    "side": "One color per side"
   },
-  "hint": "Accent selects the most colorful depth sample. Highlight selects the brightest. In fallback, Accent and Highlight pick one measured spot per side. One color per side averages the edge in either capture mode."
+  "hint": "Average ignores one conflicting color when the other three agree. Accent picks the most colorful sample. Highlight picks the brightest. The TV sampler selects these per side."
  },
  {
-  "group": "Sampling",
-  "key": "Depth",
-  "label": "Edge sampling depth",
-  "default": 16,
-  "min": 4,
-  "max": 48,
-  "unit": "px",
-  "hint": "Four samples per LED, spread inward from the picture edge."
- },
- {
-  "group": "WLED target",
-  "key": "Wled",
-  "label": "WLED address",
-  "default": "127.0.0.1",
-  "type": "ipv4",
-  "hint": "Choose a controller or enter its private IPv4 address. LED count is detected automatically."
- },
- {
-  "group": "WLED target",
-  "key": "Offset",
-  "label": "LED start offset",
-  "default": 0,
-  "min": 0,
-  "max": 4095,
-  "unit": "LEDs"
- },
- {
-  "group": "WLED target",
-  "key": "Direction",
-  "label": "Strip order",
-  "default": "normal",
-  "options": {
-   "normal": "Clockwise",
-   "reverse": "Counterclockwise"
-  }
- },
- {
-  "group": "WLED target",
-  "key": "Leds",
-  "label": "LEDs on controller",
-  "default": 538,
-  "min": 1,
-  "max": 4096,
-  "unit": "LEDs",
-  "hint": "Number of addressable RGB pixels on the receiver.",
-  "hidden": true
- },
- {
-  "group": "Sampling",
-  "key": "CaptureResolution",
-  "label": "Picture sampling resolution",
-  "default": "960x540",
-  "options": {
-   "960x540": "960 × 540",
-   "640x360": "640 × 360",
-   "480x270": "480 × 270",
-   "384x216": "384 × 216"
-  },
-  "hint": "Requests this size from the TV. If the TV supplies a larger frame, the shard samples it on the selected grid."
- },
- {
-  "group": "Sampling",
+  "group": "Capture",
   "key": "ZonesMode",
   "label": "Full-picture zone count",
   "default": "match",
@@ -498,7 +281,7 @@
   "hint": "Match uses up to 538 sampled zones, distributed over the strip."
  },
  {
-  "group": "Sampling",
+  "group": "Capture",
   "key": "Zones",
   "label": "Custom full-picture zones",
   "default": 512,
@@ -515,7 +298,137 @@
   "hint": "Used when full-picture zone count is set to custom."
  },
  {
-  "group": "WLED target",
+  "group": "Capture",
+  "key": "Depth",
+  "label": "Edge sampling depth",
+  "default": 16,
+  "min": 0,
+  "max": 48,
+  "unit": "px",
+  "hint": "Set to 0 for the outer edge only. Higher values sample farther into the picture."
+ },
+ {
+  "group": "Capture",
+  "key": "Hdr",
+  "label": "HDR decoding",
+  "default": "auto",
+  "options": {
+   "auto": "Follow TV",
+   "on": "Force HDR10",
+   "off": "Force SDR"
+  },
+  "hint": "Applies to full-picture capture. The fallback already supplies RGB."
+ },
+ {
+  "group": "Capture",
+  "key": "Reference",
+  "label": "HDR reference white",
+  "default": 203,
+  "min": 100,
+  "max": 1000,
+  "unit": "nits",
+  "hint": "Higher values preserve more highlight detail."
+ },
+ {
+  "group": "Capture",
+  "key": "Fallback",
+  "label": "Sampler zones",
+  "default": 16,
+  "choices": [
+   4,
+   8,
+   16
+  ],
+  "hint": "Fewer zones refresh each sampled position more often."
+ },
+ {
+  "group": "Capture",
+  "key": "SamplerSpeed",
+  "label": "Sampler speed",
+  "default": "compatible",
+  "options": {
+   "adaptive": "Adaptive (validate readings)",
+   "stable": "Stable (33 ms minimum)",
+   "compatible": "Compatible (TV default)",
+   "fast": "Fast (16 ms)",
+   "experimental": "Experimental (12 ms)"
+  },
+  "hint": "Adaptive checks suspect colors before sending them. Stable waits longer for every reading. Hybrid edge probes use the stable wait for both options."
+ },
+ {
+  "group": "Capture",
+  "key": "InterleaveSampler",
+  "label": "Interleave sampler zones",
+  "type": "toggle",
+  "default": true,
+  "hint": "Alternate between opposite edges for quicker updates around the screen. Turn off to sample clockwise."
+ },
+ {
+  "group": "Capture",
+  "key": "InterpolateSampler",
+  "label": "Blend between sampler zones",
+  "type": "toggle",
+  "default": false,
+  "hint": "Blend neighboring colors along each edge when using the TV color sampler."
+ },
+ {
+  "group": "Color",
+  "key": "Saturation",
+  "label": "Saturation",
+  "default": 100,
+  "min": 0,
+  "max": 200,
+  "unit": "%"
+ },
+ {
+  "group": "Color",
+  "key": "Black",
+  "label": "Black cutoff",
+  "default": 0,
+  "min": 0,
+  "max": 40,
+  "unit": "/255",
+  "hint": "Switch a zone off when all three channels are at or below this level."
+ },
+ {
+  "group": "Color",
+  "key": "Gamma",
+  "label": "Output gamma",
+  "default": 100,
+  "min": 50,
+  "max": 250,
+  "unit": "×100",
+  "hint": "100 is neutral. Higher values darken midtones."
+ },
+ {
+  "group": "Color",
+  "key": "Red",
+  "label": "Red gain",
+  "default": 100,
+  "min": 0,
+  "max": 150,
+  "unit": "%"
+ },
+ {
+  "group": "Color",
+  "key": "Green",
+  "label": "Green gain",
+  "default": 100,
+  "min": 0,
+  "max": 150,
+  "unit": "%"
+ },
+ {
+  "group": "Color",
+  "key": "Blue",
+  "label": "Blue gain",
+  "default": 100,
+  "min": 0,
+  "max": 150,
+  "unit": "%"
+ },
+ {
+  "group": "Strip",
   "key": "StartCorner",
   "label": "Strip start corner",
   "default": "bottom-left",
@@ -527,14 +440,44 @@
   }
  },
  {
-  "group": "Strip sides",
+  "group": "Strip",
+  "key": "Direction",
+  "label": "Strip order",
+  "default": "normal",
+  "options": {
+   "normal": "Clockwise",
+   "reverse": "Counterclockwise"
+  }
+ },
+ {
+  "group": "Strip",
+  "key": "Offset",
+  "label": "LED start offset",
+  "default": 0,
+  "min": 0,
+  "max": 4095,
+  "unit": "LEDs"
+ },
+ {
+  "group": "Strip",
+  "key": "Leds",
+  "label": "LEDs on controller",
+  "default": 538,
+  "min": 1,
+  "max": 4096,
+  "unit": "LEDs",
+  "hint": "Number of addressable RGB pixels on the receiver.",
+  "hidden": true
+ },
+ {
+  "group": "Strip",
   "key": "Top",
   "label": "Top edge",
   "type": "toggle",
   "default": true
  },
  {
-  "group": "Strip sides",
+  "group": "Strip",
   "key": "TopCount",
   "label": "Top LED count",
   "default": 172,
@@ -544,14 +487,14 @@
   "type": "count"
  },
  {
-  "group": "Strip sides",
+  "group": "Strip",
   "key": "Right",
   "label": "Right edge",
   "type": "toggle",
   "default": true
  },
  {
-  "group": "Strip sides",
+  "group": "Strip",
   "key": "RightCount",
   "label": "Right LED count",
   "default": 97,
@@ -561,14 +504,14 @@
   "type": "count"
  },
  {
-  "group": "Strip sides",
+  "group": "Strip",
   "key": "Bottom",
   "label": "Bottom edge",
   "type": "toggle",
   "default": true
  },
  {
-  "group": "Strip sides",
+  "group": "Strip",
   "key": "BottomCount",
   "label": "Bottom LED count",
   "default": 172,
@@ -578,14 +521,14 @@
   "type": "count"
  },
  {
-  "group": "Strip sides",
+  "group": "Strip",
   "key": "Left",
   "label": "Left edge",
   "type": "toggle",
   "default": true
  },
  {
-  "group": "Strip sides",
+  "group": "Strip",
   "key": "LeftCount",
   "label": "Left LED count",
   "default": 97,
@@ -593,5 +536,67 @@
   "max": 4096,
   "unit": "LEDs",
   "type": "count"
+ },
+ {
+  "group": "Connections",
+  "key": "Wled",
+  "label": "WLED controller",
+  "default": "127.0.0.1",
+  "type": "ipv4",
+  "hint": "Choose a controller or enter its private IPv4 address. LED count is detected automatically."
+ },
+ {
+  "group": "Connections",
+  "key": "Protocol",
+  "label": "Receiver protocol",
+  "default": "ddp",
+  "options": {
+   "ddp": "DDP · RGB",
+   "dnrgb": "WLED UDP · DNRGB"
+  }
+ },
+ {
+  "group": "Connections",
+  "key": "SendHz",
+  "label": "WLED stream target",
+  "default": 62,
+  "min": 5,
+  "max": 62,
+  "unit": "FPS",
+  "hint": "Controls the TV sender. Actual strip refresh depends on WLED."
+ },
+ {
+  "group": "Connections",
+  "key": "ImmediatePicture",
+  "type": "toggle",
+  "default": false,
+  "label": "Send picture immediately",
+  "hint": "Send fresh picture samples as soon as they are ready. Between samples, the stream target controls audio and smoothing updates."
+ },
+ {
+  "group": "Connections",
+  "key": "HaButtons",
+  "type": "toggle",
+  "default": false,
+  "label": "Home Assistant MQTT buttons",
+  "hint": "Publish Start, Stop and Restart under the Vetro TV device using Vetro’s saved broker connection settings. Allow only trusted publishers."
+ },
+ {
+  "group": "Display",
+  "key": "UiView",
+  "label": "Settings view",
+  "default": "simple",
+  "options": {
+   "simple": "Simple",
+   "advanced": "Advanced"
+  }
+ },
+ {
+  "key": "SetupDone",
+  "group": "Display",
+  "label": "Setup dismissed or completed",
+  "type": "toggle",
+  "default": false,
+  "hidden": true
  }
 ]

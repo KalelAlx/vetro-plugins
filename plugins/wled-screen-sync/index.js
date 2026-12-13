@@ -4,6 +4,7 @@ module.exports = function(ctx) {
     var detail = {}, timer, busy = false, active = false, captureEnabled = true;
     var unit = 'vetro-ambilight-studio.service';
     var runtimeDir = path.join(ctx.dir,'runtime');
+    var calibration=path.join(runtimeDir,'calibration');
     var heartbeat = path.join(runtimeDir,'capture-heartbeat');
     var failures=0, nextCheck=0, startedAt=0, failedStarts=false, epoch=0, checks=Promise.resolve();
     var validationFailures=0, nextValidation=0;
@@ -16,7 +17,7 @@ module.exports = function(ctx) {
         return result;
     }
     function clearRuntime(){
-        ['rate.txt','preview.b64'].forEach(function(name){
+        ['rate.txt','preview.b64','calibration'].forEach(function(name){
             try{fs.unlinkSync(path.join(runtimeDir,name));}catch(e){}
         });
     }
@@ -209,6 +210,7 @@ module.exports = function(ctx) {
     function syncMode(next,previous){
         buttons.enable(active && next.HaButtons===true);
         if(next.Wled===previous.Wled)return;
+        try{fs.unlinkSync(calibration);}catch(e){}
         if(!hasTarget()){
             var generation=++epoch;
             nextValidation=0;
@@ -223,7 +225,7 @@ module.exports = function(ctx) {
     }
     function route(req,res,sub) {
         if (sub === "ui") return settingsRoute(req,res,sub);
-        if (sub !== 'capture-action' || req.method !== 'POST') return settingsRoute(req,res,sub);
+        if ((sub !== 'capture-action' && sub !== 'calibrate') || req.method !== 'POST') return settingsRoute(req,res,sub);
         var chunks=[],size=0,done=false;
         req.on('error',function(){done=true;});
         req.on('data',function(chunk){
@@ -243,7 +245,27 @@ module.exports = function(ctx) {
             done=true;
             try {
                 var body=Buffer.concat(chunks).toString('utf8');
-                var action=JSON.parse(body).action;
+                var data=JSON.parse(body);
+                if(sub==='calibrate'){
+                    if(data.step===0){
+                        if(fs.existsSync(calibration))fs.unlinkSync(calibration);
+                    }else{
+                        if(!shouldRun())throw Error('Start capture before calibration');
+                        var limits=[8,150,150,150,250,200], draft=data.values;
+                        if(data.step===7)limits.push(1000);
+                        if(!Array.isArray(draft)||draft.length!==limits.length-1 ||
+                           ![data.step].concat(draft).every(function(n,i){
+                               return typeof n==='number'&&n===Math.floor(n)&&n>=(i===0?1:i===4?50:i===6?100:0)&&n<=limits[i];
+                           }))return json(res,{error:'Invalid calibration'},400);
+                        var tmp=calibration+'.tmp';
+                        try{
+                            fs.writeFileSync(tmp,[Date.now()+15000,data.step].concat(draft).join(' '),{flag:'wx',mode:384});
+                            fs.renameSync(tmp,calibration);
+                        }finally{try{fs.unlinkSync(tmp);}catch(e){}}
+                    }
+                    return json(res,{ok:true});
+                }
+                var action=data.action;
                 captureAction(action).then(function(result){json(res,result);},function(e){json(res,{error:e.message},500);});
             } catch(e){json(res,{error:e.message},400);}
         });

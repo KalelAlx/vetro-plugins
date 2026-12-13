@@ -41,6 +41,19 @@ module.exports = function(ctx, status, onModeChange) {
     function load() {
         var old = ctx.config.get() || {}, values = {};
         fields.forEach(function(f){ values[f.key] = valid(f,old[f.key]) ? old[f.key] : f.default; });
+        // Older installs already have settings. Only a fresh config starts guided setup.
+        if(typeof old.SetupDone!=='boolean')values.SetupDone=fields.some(function(f){
+            return f.key!=='SetupDone'&&Object.prototype.hasOwnProperty.call(old,f.key);
+        });
+        // Upgrade the old optional Zen filter once. Inactive sliders were dormant.
+        if(old.Zen===true){
+            [['Blend','ZenBlend',60],['Glow','ZenFloor',12],['Smooth','ZenFade',850]].forEach(function(pair){
+                var field=fields.filter(function(f){return f.key===pair[0];})[0];
+                values[pair[0]]=valid(field,old[pair[1]])?old[pair[1]]:pair[2];
+            });
+        }
+        if(old.SampleMode==='whole')values.Blend=100;
+        if(old.SampleMode==='edge')values.Depth=0;
         var effectKey={impact:'ImpactEffect',balanced:'BalancedEffect',music:'MusicEffect'}[values.AudioSampling];
         if(effectKey && old[effectKey]===undefined && old.AudioReaction===values.AudioReaction)values[effectKey]=values.AudioReaction;
         if (old.TopCount === undefined) adjustCounts(values,values.Leds);

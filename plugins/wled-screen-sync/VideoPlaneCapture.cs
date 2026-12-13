@@ -133,20 +133,6 @@ namespace TizenAmbilight
         static IntPtr _bufC = IntPtr.Zero;
         static CaptureVideoMainFn _call;
 
-        // The driver can return a fixed plane even when it accepts a smaller request.
-        public static int ReqW = PlaneW;
-        public static int ReqH = PlaneH;
-
-        /// <summary>Clamp a requested size so it fits the allocated buffers: W*H <= PlaneW*PlaneH.
-        /// Returns false if the pair is unusable.</summary>
-        public static bool SetRequestSize(int w, int h)
-        {
-            if (w < 64 || h < 64) return false;
-            if ((long)w * h > (long)PlaneW * PlaneH) return false;
-            ReqW = w; ReqH = h;
-            return true;
-        }
-
         static readonly byte[] _y = new byte[YBytes];
         static readonly byte[] _c = new byte[CBytes];
 
@@ -246,7 +232,7 @@ namespace TizenAmbilight
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
-                r.Rc = _call(ReqW, ReqH, _param);
+                r.Rc = _call(PlaneW, PlaneH, _param);
             }
             catch (Exception e)
             {
@@ -273,15 +259,15 @@ namespace TizenAmbilight
                 // layout is built from these, so a size change is picked up automatically.
                 int aw = Marshal.ReadInt32(_param, OffRetWidth);
                 int ah = Marshal.ReadInt32(_param, OffRetHeight);
-                r.W = (aw > 0 ? aw : ReqW);
-                r.H = (ah > 0 ? ah : ReqH);
+                r.W = (aw > 0 ? aw : PlaneW);
+                r.H = (ah > 0 ? ah : PlaneH);
                 // ABI SANITY CLAMP. If a firmware upgrade changes the param layout these fields could
                 // come back as anything. Clamp rather than trust: an out-of-range width would otherwise
                 // shear every zone read. Extraction also bounds-checks against the buffer, so a bad
                 // value degrades rather than corrupting memory.
                 bool abiOdd = false;
-                if (r.W < 64 || r.W > PlaneW) { abiOdd = true; r.W = ReqW; }
-                if (r.H < 64 || r.H > PlaneH) { abiOdd = true; r.H = ReqH; }
+                if (r.W < 64 || r.W > PlaneW) { abiOdd = true; r.W = PlaneW; }
+                if (r.H < 64 || r.H > PlaneH) { abiOdd = true; r.H = PlaneH; }
                 if (abiOdd && !_abiWarned)
                 {
                     _abiWarned = true;
@@ -363,59 +349,14 @@ namespace TizenAmbilight
             return den > 1e-9 ? 10000.0 * Math.Pow(num / den, 1.0 / m1) : 0.0;
         }
 
-        /// <summary>PQ (SMPTE ST 2084) -> SDR, using the BT.1886 display gamma 2.4 and referencing
-        /// 203 nits as diffuse white (the HDR convention for "graphics white").
-        ///
-        /// WHY THIS EXISTS: the captured plane carries PQ-encoded HDR, not SDR. Measured on two
-        /// unrelated contents the plane's luma topped out at 146-148, and 148.1/255 is exactly the PQ
-        /// code for 203 nits - a transfer-function ceiling, not scene content. Decoding PQ as BT.601
-        /// limited-range threw away the entire upper half of the signal (code 148 came out as 154
-        /// instead of 255), which is exactly what "washed out, nothing like the screen" looks like.</summary>
-        /// <summary>Reference luminance mapped to full scale. 203 nits is the HDR convention for
-        /// diffuse white, which is why it is the default. Content varies ABOVE this (highlights run
-        /// 203-4000 nits), and anything over the reference CLIPS - which does not merely lose detail,
-        /// it pins all three channels to 255 and a bright coloured zone renders as WHITE. Raise it for
-        /// very bright films (at the cost of a dimmer picture; raise `gamma` to compensate), lower it
-        /// for dim ones. Live-tunable so the choice is per-content rather than a guess.</summary>
         public static double HdrPeakNits = 203.0;
-
         static bool _abiWarned;
-
-        static byte[] _pqTable;
-        static double _pqTablePeak = -1.0;
-
-        static byte[] PqToSdr()
+        static readonly double[] Nits = BuildNits();
+        static double[] BuildNits()
         {
-            if (_pqTable != null && _pqTablePeak == HdrPeakNits) return _pqTable;
-            _pqTable = BuildPqToSdrTable();
-            _pqTablePeak = HdrPeakNits;
-            return _pqTable;
-        }
-
-        static byte[] BuildPqToSdrTable()
-        {
-            const double m1 = 2610.0 / 16384.0;
-            const double m2 = 2523.0 / 4096.0 * 128.0;
-            const double c1 = 3424.0 / 4096.0;
-            const double c2 = 2413.0 / 4096.0 * 32.0;
-            const double c3 = 2392.0 / 4096.0 * 32.0;
-            double refNits = HdrPeakNits <= 0.0 ? 203.0 : HdrPeakNits;
-            var t = new byte[256];
-            for (int code = 0; code < 256; code++)
-            {
-                double N = code / 255.0;
-                double Nm = Math.Pow(N, 1.0 / m2);
-                double num = Nm - c1; if (num < 0.0) num = 0.0;
-                double den = c2 - c3 * Nm;
-                double nits = den > 1e-9 ? 10000.0 * Math.Pow(num / den, 1.0 / m1) : 0.0;
-                double x = nits / refNits;
-                // Above the 203-nit reference we clip. Further highlight tone-mapping is taste and
-                // belongs downstream, not inside the transfer function.
-                double outp = x <= 0.0 ? 0.0 : 255.0 * Math.Pow(x, 1.0 / 2.4);
-                if (outp > 255.0) outp = 255.0;
-                t[code] = (byte)(outp + 0.5);
-            }
-            return t;
+            var table = new double[256];
+            for (int i=0;i<table.Length;i++) table[i]=PqNits(i);
+            return table;
         }
 
         static int Clamp255(double x)
@@ -433,7 +374,7 @@ namespace TizenAmbilight
         /// </summary>
         public static void YuvToRgb(int Y, int U, int V, double saturation,
                                     double kr, double kg, double kb, bool hdr, bool gamut709,
-                                    out byte rOut, out byte gOut, out byte bOut)
+                                    out byte rOut, out byte gOut, out byte bOut, double? referenceOverride = null)
         {
             // Clamp to >= 0 rather than forcing 1.0: `sat=0` is a legal control value (the parser
             // accepts 0..4) and means "no chroma", but forcing it to 1.0 made the setting silently do
@@ -451,34 +392,10 @@ namespace TizenAmbilight
                 int G0 = Clamp255(Y - 0.164553 * cb - 0.571353 * cr);
                 int B0 = Clamp255(Y + 1.8814 * cb);
 
-                // TONE-MAP THE LUMINANCE, SCALE RGB BY THE SAME FACTOR. NOT per channel.
-                //
-                // A convex transfer applied independently to R, G and B WIDENS the gaps between them,
-                // which INVENTS chroma. Measured on real content: +18.4% mean saturation versus this
-                // method (0.455 vs 0.384), and the error is worst exactly where it matters - the most
-                // saturated zones. A warm orange [131,80,40] became [113,85,56]: red pushed, blue
-                // suppressed, i.e. garish instead of authentic. This is the classic "per-channel tone
-                // mapping oversaturates" artifact.
-                //
-                // Scaling every channel by one factor derived from the LUMA keeps hue and chromaticity
-                // intact while still applying the whole PQ->SDR range compression, so the picture keeps
-                // its contrast and punch without the invented colour.
-                double L0 = 0.2627 * R0 + 0.6780 * G0 + 0.0593 * B0;   // BT.2020 luma coefficients
-                byte[] T = PqToSdr();
-                if (L0 <= 0.5)
-                {
-                    int nn = T[Clamp255(L0)];      // neutral: nothing to preserve
-                    R = nn; G = nn; B = nn;
-                }
-                else
-                {
-                    double k = T[Clamp255(L0)] / L0;
-                    R = Clamp255(R0 * k);
-                    G = Clamp255(G0 * k);
-                    B = Clamp255(B0 * k);
-                }
-
-                if (gamut709) ApplyGamut709(ref R, ref G, ref B);
+                // PQ encodes each channel separately. Transform primaries in linear light.
+                double reference = Math.Max(1, referenceOverride ?? HdrPeakNits);
+                MapLinear(Nits[R0]/reference, Nits[G0]/reference, Nits[B0]/reference,
+                          gamut709, out R, out G, out B);
             }
             else
             {
@@ -501,32 +418,12 @@ namespace TizenAmbilight
             rOut = (byte)R; gOut = (byte)G; bOut = (byte)B;
         }
 
-        // Inputs to gamut conversion are already quantized to 8 bits.
-        static readonly double[] LinearChannel = BuildLinearChannel();
-        static double[] BuildLinearChannel()
+        static void MapLinear(double rl, double gl, double bl, bool gamut709,
+                              out int R, out int G, out int B)
         {
-            var table = new double[256];
-            for (int i = 0; i < table.Length; i++) table[i] = Math.Pow(i / 255.0, 2.4);
-            return table;
-        }
-
-        /// <summary>BT.2020 primaries -> BT.709 primaries, in LINEAR light.
-        ///
-        /// HDR content is mastered in BT.2020, whose primaries are WIDER; feeding those triples to a
-        /// 709/sRGB strip renders the same numbers as a LESS saturated colour. Measured +39% chroma
-        /// spread on a real frame once converted. The matrix belongs in LINEAR light, hence the
-        /// decode/re-encode around it.
-        ///
-        /// Extracted as its own method so the HDR path can decode per PIXEL (unbiased) and then apply
-        /// the gamut to the zone mean, rather than being forced to do everything per pixel.</summary>
-        public static void ApplyGamut709(ref int R, ref int G, ref int B)
-        {
-            double rl = LinearChannel[R];
-            double gl = LinearChannel[G];
-            double bl = LinearChannel[B];
-            double r7 = 1.6605 * rl - 0.5876 * gl - 0.0728 * bl;
-            double g7 = -0.1246 * rl + 1.1329 * gl - 0.0083 * bl;
-            double b7 = -0.0182 * rl - 0.1006 * gl + 1.1187 * bl;
+            double r7 = gamut709 ? 1.6605*rl - 0.5876*gl - 0.0729*bl : rl;
+            double g7 = gamut709 ? -0.1246*rl + 1.1329*gl - 0.0083*bl : gl;
+            double b7 = gamut709 ? -0.0182*rl - 0.1006*gl + 1.1188*bl : bl;
 
             // SOFT GAMUT MAP. Widening into 709 pushes saturated BT.2020 colours OUTSIDE the 709 gamut,
             // i.e. negative linear channels. Clamping those to zero CRUSHES them (measured 11-34% of
@@ -539,16 +436,16 @@ namespace TizenAmbilight
             dc = r7; if (dc < 0.0) { double need = (lum - dc) > 1e-9 ? (-dc) / (lum - dc) : 1.0; if (need > t) t = need; }
             dc = g7; if (dc < 0.0) { double need = (lum - dc) > 1e-9 ? (-dc) / (lum - dc) : 1.0; if (need > t) t = need; }
             dc = b7; if (dc < 0.0) { double need = (lum - dc) > 1e-9 ? (-dc) / (lum - dc) : 1.0; if (need > t) t = need; }
-            dc = r7; if (dc > 1.0) { double need = (lum - dc) < -1e-9 ? (dc - 1.0) / (dc - lum) : 1.0; if (need > t) t = need; }
-            dc = g7; if (dc > 1.0) { double need = (lum - dc) < -1e-9 ? (dc - 1.0) / (dc - lum) : 1.0; if (need > t) t = need; }
-            dc = b7; if (dc > 1.0) { double need = (lum - dc) < -1e-9 ? (dc - 1.0) / (dc - lum) : 1.0; if (need > t) t = need; }
             if (t > 1.0) t = 1.0;
             r7 = r7 + (lum - r7) * t;
             g7 = g7 + (lum - g7) * t;
             b7 = b7 + (lum - b7) * t;
-            if (r7 < 0.0) r7 = 0.0; else if (r7 > 1.0) r7 = 1.0;
-            if (g7 < 0.0) g7 = 0.0; else if (g7 > 1.0) g7 = 1.0;
-            if (b7 < 0.0) b7 = 0.0; else if (b7 > 1.0) b7 = 1.0;
+            // Roll highlights off together, preserving channel ratios above reference white.
+            double peak = Math.Max(r7, Math.Max(g7,b7));
+            double scale = peak <= .8 ? 1 : (1-.04/(peak-.6))/peak;
+            r7 = Math.Max(0,r7*scale);
+            g7 = Math.Max(0,g7*scale);
+            b7 = Math.Max(0,b7*scale);
             R = Clamp255(255.0 * Math.Pow(r7, 1.0 / 2.4));
             G = Clamp255(255.0 * Math.Pow(g7, 1.0 / 2.4));
             B = Clamp255(255.0 * Math.Pow(b7, 1.0 / 2.4));

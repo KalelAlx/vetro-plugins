@@ -351,3 +351,88 @@ test('Ambilight MQTT discovery, command filtering, reconnect and cleanup',async 
     await new Promise(resolve=>setImmediate(resolve));
     assert.equal(actions.length,3);
 });
+
+test('settings show only the applicable picture, smoothing and audio controls', () => {
+    const fields = require('../plugins/wled-screen-sync/controls.json');
+    const html = fs.readFileSync(path.join(root,'plugins/wled-screen-sync/panel.html'),'utf8');
+    const applies = require('node:vm').runInNewContext('('+html.slice(html.indexOf('function applies('),html.indexOf('function setView('))+')');
+    const values = Object.fromEntries(fields.map(f=>[f.key,f.default]));
+    for(const Lighting of ['screen','screen-audio','tv-audio']){
+        for(const Source of ['auto','hybrid','sampler']){
+            for(const Blend of [0,60]){
+                for(const AudioSampling of ['custom','balanced','impact','music']){
+                    const mode={...values,Lighting,Source,Blend,AudioSampling};
+                    const shown=fields.filter(f=>applies(f,mode)).map(f=>f.key);
+                    assert.equal(shown.includes('Smooth'),Lighting!=='tv-audio');
+                    assert.equal(shown.includes('Glow'),Lighting!=='tv-audio');
+                    assert.equal(shown.includes('ZonesMode'),Lighting!=='tv-audio'&&Source!=='sampler');
+                    assert.equal(shown.filter(k=>/Effect$|Reaction$/.test(k)).length,Lighting==='screen'?0:1);
+                }
+            }
+        }
+    }
+    assert.deepEqual(fields.filter(f=>f.group==='TV audio'&&applies(f,{...values,Lighting:'screen-audio',AudioBlend:0})).map(f=>f.key),['AudioBlend']);
+});
+
+for(const [label,old,expected] of [
+    ['Zen',{Zen:true,ZenBlend:62,ZenFloor:15,ZenFade:950},[62,15,950,16]],
+    ['whole strip',{Zen:false,ZenBlend:60,SampleMode:'whole'},[100,0,125,16]],
+    ['outer edge',{SampleMode:'edge'},[0,0,125,0]]
+])test('migrates '+label+' without changing controller settings',async t=>{
+    const h=harness(t,{...old,HaButtons:true,Brightness:80,CaptureHz:30,CaptureResolution:'640x360'});
+    const route=require('../plugins/wled-screen-sync/settings')(h.ctx,()=>({}));
+    await route.start();
+    const v=h.ctx.config.get();
+    assert.deepEqual([v.Blend,v.Glow,v.Smooth,v.Depth],expected);
+    assert.equal(v.HaButtons,true);
+    assert.equal(v.Brightness,80);
+    assert.equal(v.SampleMode,'average');
+    for(const k of ['Zen','ZenBlend','ZenFade','ZenFloor','CaptureHz','CaptureResolution'])assert(!(k in v));
+    await route.stop();
+});
+
+test('calibration validates temporary patterns and leaves saved gains alone',async t=>{
+    const h=harness(t,{Wled:'192.168.2.1',Red:130});
+    const shard=require('../plugins/wled-screen-sync')(h.ctx);
+    t.after(()=>shard.stop());
+    await shard.start();
+    const file=path.join(h.ctx.dir,'runtime','calibration');
+    const post=(step,values)=>routeCall(shard.route,'POST','calibrate',{step,values});
+    assert.equal((await post(4,[151,100,100,100,100])).code,400);
+    assert.equal((await post(7,[120,100,100,100,100])).code,400);
+    assert(!fs.existsSync(file));
+    const now=Date.now();
+    assert.equal((await post(4,[120,100,100,100,100])).code,200);
+    const [end,...pattern]=fs.readFileSync(file,'utf8').split(' ').map(Number);
+    assert(end>=now+15000&&end<=Date.now()+15000);
+    assert.deepEqual(pattern,[4,120,100,100,100,100]);
+    assert.equal((await post(7,[120,100,100,100,100,99])).code,400);
+    assert.equal((await post(7,[120,100,100,100,100,1001])).code,400);
+    assert.equal((await post(7,[120,100,100,100,100,400])).code,200);
+    assert.equal(h.ctx.config.get().Reference,203);
+    assert.equal(h.ctx.config.get().Red,130);
+    assert.equal((await post(0)).code,200);
+    assert(!fs.existsSync(file));
+});
+
+test('guided setup opens on a fresh install until dismissed and survives restart', async t=>{
+    const h=harness(t,{});
+    const create=()=>require('../plugins/wled-screen-sync/settings')(h.ctx,()=>({}));
+    const route=create();
+    await route.start();
+    assert.equal(h.ctx.config.get().SetupDone,false);
+    assert.equal((await routeCall(route,'POST','settings',{SetupDone:'yes'})).code,400);
+    await routeCall(route,'POST','settings',{Wled:'192.168.2.1'});
+    assert.equal(h.ctx.config.get().SetupDone,false);
+    await routeCall(route,'POST','settings',{SetupDone:true});
+    assert.equal((await routeCall(create(),'GET','settings')).body.values.SetupDone,true);
+    await route.stop();
+});
+test('upgrading a configured strip skips setup and preserves saved counts',async t=>{
+    const h=harness(t,{Wled:'192.168.2.1',TopCount:85});
+    const route=require('../plugins/wled-screen-sync/settings')(h.ctx,()=>({}));
+    await route.start();
+    assert.equal(h.ctx.config.get().SetupDone,true);
+    assert.equal(h.ctx.config.get().TopCount,85);
+    await route.stop();
+});
