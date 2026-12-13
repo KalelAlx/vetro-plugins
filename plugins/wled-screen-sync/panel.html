@@ -1,0 +1,1652 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ambilight Studio</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#101017;color:#f5f2fb}
+*{box-sizing:border-box}body{margin:0}main{max-width:1000px;margin:auto;padding:clamp(18px,4vw,42px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.header{position:static;background:transparent;padding:9px 0}.header-actions{display:flex;align-items:center;gap:10px}
+h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.055em;margin:0}h2{font-size:1.05rem;margin:0 0 10px}
+section,details{background:#1a1924;border:1px solid #383443;border-radius:16px;padding:20px;margin:14px 0}
+.capture{background:linear-gradient(125deg,#29203c,#1c1c2b);padding:24px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:12px;margin:20px 0}.metrics strong{font:600 1.35rem system-ui;display:block}.audio-bars{display:flex;gap:4px;height:5px;margin-top:7px}.audio-bars i{display:block;width:0;background:linear-gradient(90deg,#bb9aff,#63d9d0);border-radius:4px;transition:width .12s linear}.audio-bars div{height:5px;flex:1;background:#383443;border-radius:4px;overflow:hidden}.audio-bars i{height:100%}
+canvas{width:100%;height:38px;background:#100f17;border-radius:8px;display:block;margin:10px 0}
+.row{display:grid;grid-template-columns:minmax(140px,1fr) minmax(170px,1fr);gap:12px 26px;align-items:center;padding:14px 0}.row+.row{border-top:1px solid #35303f}
+label,summary{font-weight:600}summary{cursor:pointer}small,.unit,#status{color:#c0b7cf;line-height:1.45}small{display:block;margin-top:4px}
+.inputs,.actions,footer,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+input,select,button{background:#211f2c;color:inherit;border:1px solid #524861;border-radius:8px;padding:9px;font:inherit}
+input[type=range]{min-width:50px;flex:1;accent-color:#bc9aff}input[type=number]{width:5em}select{max-width:100%}button{cursor:pointer}
+button.primary,nav button[aria-pressed=true]{background:#d5bcff;color:#21132e;border-color:transparent;font-weight:650}
+button:disabled{opacity:.5;cursor:default}footer{background:transparent;padding:10px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:620px){.row{grid-template-columns:1fr}section{padding:15px}.metrics strong{font-size:1.2rem}}
+.row{padding:18px 0}.inputs:has(input[type=range]){display:grid;grid-template-columns:minmax(0,1fr) 5em auto;gap:10px}.inputs input[type=range]{width:100%;min-width:0;padding:0;margin:0;border:0}.inputs input[type=number]{width:100%}nav{margin:16px 0;gap:10px}footer{margin-top:18px}#view{margin:0}input[type=checkbox]{width:22px;height:22px;accent-color:#bc9aff}
+.mode-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.mode-card{border:1px solid #454052;border-radius:12px;padding:12px;background:#211f2c;cursor:pointer}.mode-card strong,.mode-card small{display:block}.mode-card small{margin-top:5px}.mode-card.selected{border-color:#bc9aff;background:#33264a}.mode-card.selected strong{color:#e7d8ff}@media(max-width:620px){.mode-cards{grid-template-columns:1fr 1fr}}
+[hidden]{display:none!important}
+.header-actions,.inputs,.row>*{min-width:0}
+.header-actions{flex-wrap:wrap}#status{margin:0;overflow-wrap:anywhere}
+h1{font-size:clamp(24px,4vw,36px)}.capture{padding:16px 20px}
+.row{padding:13px 0}.row.mode{grid-template-columns:1fr}.mode .inputs,.mode-cards{width:100%}
+.mode-card{text-align:left}.mode-card.selected{box-shadow:inset 0 0 0 1px #bc9aff}
+nav{gap:5px}nav button{flex:1;border-color:transparent}
+.subhead{color:#cfb8fa;font-size:.85rem;font-weight:650;margin:18px 0 2px}
+.subhead+.row{border-top:1px solid #453b56}
+#total{font-variant-numeric:tabular-nums;color:#c0b7cf}
+#msg{overflow-wrap:anywhere}input,select{max-width:100%}
+@media(max-width:620px){.header{position:static;gap:4px}.header-actions{width:100%;justify-content:space-between}
+#view{margin:0}.row{grid-template-columns:minmax(0,1fr);gap:8px}.mode-cards{grid-template-columns:1fr;gap:5px}
+.mode-card{padding:10px}.mode-card small{display:none}.capture{padding:14px}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}nav button{font-size:.85rem;padding:9px 2px}
+footer{font-size:.9rem}.actions button{padding:8px;font-size:.85rem}}#guide{background:linear-gradient(120deg,#292139,#1b2030);border-color:#55496c}
+#guide progress{width:100%;height:6px;accent-color:#c8a6ff;margin:10px 0 16px}
+#guide h2{font-size:1.35rem}#guide p{margin:0;line-height:1.5;color:#ddd6ed}
+#guide .actions{justify-content:space-between}
+.mapping #guide>small,.mapping #stripSection :is(h2,small,.subhead),.mapping .countRow>div:first-child{display:none}
+.mapping #stripSection{display:grid;grid-template-columns:minmax(210px,1fr) 100px minmax(300px,1.2fr);column-gap:12px}
+.mapping #stripSection .row{grid-column:1/3;grid-template-columns:1fr auto;padding:7px 0;gap:6px}
+.mapping #stripSection .edgeRow{grid-column:1}
+.mapping #stripSection .countRow{grid-column:2;display:flex;justify-content:flex-end}
+.mapping #stripSection .inputs:has(#Offset){display:flex}
+.mapping #stripSection input[type=range],.mapping #stripSection .unit{display:none}
+.mapping .edgeRow label:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--edge);margin-right:10px}
+#edgeMap{grid-column:3;grid-row:1/10;align-self:center;text-align:center}
+#edgeStatus{font-size:.9rem;color:#d5bcff}
+@media(max-width:780px){
+.mapping #stripSection{grid-template-columns:minmax(0,1fr) 84px}
+#edgeMap{grid-column:1/3;grid-row:1;margin-bottom:12px}
+.mapping #stripSection select{max-width:45vw}
+}
+#guideReview{white-space:pre-line;line-height:1.7}#guideTitle:focus{outline:none}
+#guideActions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#guideCount{font-weight:650;color:#d5bcff}
+
+.setup #guide>small,.setup .capture>:not(.actions){display:none}
+.setup:not(.mapping) #walk{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;background:#1a1924;border:1px solid #383443;border-radius:16px;padding:20px;align-items:center}
+.setup:not(.mapping) #groups section{margin:0;padding:0;background:none;border:0}
+.setup #groups h2,.setup #groups .subhead,.setup .row small{display:none}
+.setup:not(.mapping) #groups .row{grid-template-columns:minmax(0,1fr);gap:6px;padding:9px 0}
+.setup #groups .row:has(input[type=checkbox]){grid-template-columns:1fr auto}
+.setup .inputs>*{min-width:0}
+.setup .mode-cards{grid-template-columns:1fr;gap:6px}
+.setup .mode-card{padding:9px 12px}
+#groups .row.inactiveGain{display:none!important}
+
+.setup #calNote{line-height:1.6;margin:12px 0}
+#visual{text-align:center;min-width:0}
+#guideArt{background:none;height:auto;max-width:400px;margin:0 auto}
+#artTitle{display:block;color:#e2d5ff}
+#guideReview>div{display:flex;justify-content:space-between;gap:15px;border-bottom:1px solid #383443;padding:12px 0;color:#c5bbd7}
+#guideReview strong{text-align:right;color:white;overflow-wrap:anywhere}
+@media(max-width:780px){
+.setup:not(.mapping) #walk{grid-template-columns:minmax(0,1fr);gap:12px;padding:15px}
+#visual{grid-row:1}
+#guideArt{max-width:260px}
+.setup .header{position:static}
+}
+/* Shared studio surface */
+:root{--lavender:#d3b7ff;--line:#393448;--surface:#1a1925}
+body{background:radial-gradient(ellipse at 38% 0,#211b31 0,transparent 540px),#101017;min-height:100vh}
+main{max-width:1020px;padding-top:8px}
+.header h1{font-size:clamp(24px,3.3vw,34px)}
+.header h1:before{content:"";display:inline-block;width:.76em;height:.76em;margin-right:.36em;vertical-align:.01em;border-radius:30%;background:linear-gradient(135deg,#8ce5ea,#b58afa 52%,#ff9c92);box-shadow:0 0 18px #ba8cf840}
+#status{font-size:.86rem;color:#dfd2f0}
+button,select,input{border-radius:9px}
+button,select,input:not([type=range]){padding:7px 10px}
+.inputs:has(input[type=range]){grid-template-columns:minmax(0,1fr) 4.6em auto;max-width:360px;gap:8px}
+.inputs input[type=number]{max-width:5.5em}
+#groups .row:has(input[type=checkbox]) input{margin:0}
+
+button:not(:disabled):hover,select:hover{border-color:#b79ce3}
+:focus-visible{outline:3px solid #96e3e1;outline-offset:3px}
+.capture{background:none;border:0;margin:0;padding:0}
+.capture .actions{gap:8px;justify-content:center}
+#captureToggle{min-width:74px;border-color:#79639a}
+#captureToggle[data-action=start]:enabled{background:#d5bcff;color:#21132e;font-weight:650}
+.setup #toolbar:has(.capture[hidden]){display:none}
+.setup #diagnosticsPanel{display:none}
+#guideActions{width:100%;justify-content:space-between}
+#guideReview>div:last-child{border-bottom:0}
+#guideReview>div span{flex-shrink:0}
+#guideReview strong{min-width:0}
+#guideReview{line-height:1.4}
+
+.capture .actions button{font-size:.9rem;padding:8px 13px}
+#syncOutput{color:#e7d8ff;border-color:#786297}
+#captureMsg:empty{display:none}
+#captureMsg:not(:empty){text-align:center;flex-basis:100%;font-size:.9rem;color:#d8cfe6}
+body:not(.setup) .row.mode>div:first-child small{display:none}
+body:not(.setup) #groups .inputs:has(#Wled) input{flex:1 1 145px}
+body:not(.setup) #groups .inputs:has(#Wled)>div{overflow-wrap:anywhere}
+body:not(.setup) #groups .inputs:has(#Wled)>div:empty{display:none}
+
+#diagnosticsPanel{padding:13px 18px;color:#d8cfe6;font-size:.9rem}
+.metrics strong{font-variant-numeric:tabular-nums;font-size:1.1rem}
+#diagnostics{padding:14px;background:#11101a;border-radius:10px;line-height:1.65}
+#tabs{width:fit-content;max-width:100%;margin:12px auto;justify-content:center;gap:4px;padding:4px;background:#181622;border:1px solid var(--line);border-radius:14px}
+#tabs button{flex:none;padding:8px 16px;background:transparent;color:#cfc6de;font-size:.93rem;white-space:nowrap}
+#tabs button[aria-pressed=true]{background:#3c2e54;color:#eddfff;border-color:#8d72ad}
+body:not(.setup) #groups section{border-radius:0;margin:0;background:none;border:0;padding:0}
+body:not(.setup) #walk{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px}
+body:not(.setup) #walk{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px}
+body:not(.setup) #visual{position:sticky;top:16px;align-self:start;padding:0}
+body:not(.setup) #groups h2{font-size:1.12rem;margin:0 0 4px}
+body:not(.setup):not(.mapping) #groups .row{grid-template-columns:minmax(0,1fr);padding:8px 0;gap:6px}
+body:not(.setup):not(.mapping) #groups .row:has(input[type=checkbox]){grid-template-columns:minmax(0,1fr) auto}
+body:not(.setup) .row small{font-size:.82rem;margin-top:3px}
+body:not(.setup) .mode-cards{grid-template-columns:1fr;gap:6px;max-width:none}
+body.simpleView .mode-cards,.setup .mode-cards{display:flex;flex-wrap:wrap;max-width:none}
+body.simpleView .mode-card,.setup .mode-card{font-size:.9rem}
+body.simpleView .mode-card{flex:1 0 auto;justify-content:center}
+body.simpleView .mode-card strong{margin:auto}
+body:not(.mapping) .inputs:has(input[type=range]){max-width:none;grid-template-columns:minmax(0,1fr) 4.6em 2.5em}
+body:not(.mapping) .inputs:has(input[type=range]) .unit{text-align:left}
+body:not(.setup) #groups .row:has(select:not(#Lighting)) select{max-width:100%}
+body:not(.setup) #visual{border-left:1px solid var(--line);padding-left:24px}
+body:not(.setup) #walk:has(#visual:not([hidden])){align-items:start}
+body.simpleView #visual{align-self:center}
+body:not(.setup) footer{justify-content:space-between;gap:8px 12px}
+#settingsActions{display:flex;gap:8px}
+.setup #settingsActions,#msg:empty{display:none}
+#toolbar{margin-left:auto}
+#tvFrame{position:relative}
+:is(#edgeCalibrate,#calStart){position:absolute;top:46.35%;left:50%;transform:translate(-50%,-50%);background:#413058;border-color:#977ab9;color:#f2e7ff;white-space:nowrap}
+:is(#edgeCalibrate,#calStart):hover{background:#553b77}
+#edgeStatus:empty{display:none}
+#connectionResult{flex-basis:100%;font-size:.88rem;color:#d6c6ef;overflow-wrap:anywhere}
+#connectionResult:empty{display:none}
+@media(max-width:760px){
+#settingsActions,#toolbar{width:100%}
+#settingsActions button{flex:1}
+footer .actions{display:grid;grid-template-columns:.75fr 1fr 1fr;gap:6px}
+footer .actions button,#settingsActions button{font-size:.85rem;padding:8px 4px;min-height:42px;height:100%}
+}
+
+body:not(.setup) #msg:not(:empty){flex-basis:100%;text-align:center;font-size:.86rem;color:#cfb8fa}
+@media(max-width:780px){
+body:not(.setup) #visual{border:0;padding-left:0}
+.header,.header-actions{justify-content:center;text-align:center}
+}
+@media(max-width:900px){
+body.simpleView .mode-cards{display:grid;grid-template-columns:1fr}
+}
+
+body:not(.mapping) #groups #profileRow{grid-template-columns:minmax(0,1fr) auto;gap:10px}
+body:not(.mapping) #profileRow select{width:auto}
+body:not(.setup) .mode-card{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px}
+body:not(.setup) .mode-card small{margin:0;text-align:right}
+body:not(.setup) .inputs>*{min-width:0}
+body:not(.setup) .inputs select{max-width:100%}
+
+body:not(.setup) #calNote{margin:12px 0}
+body:not(.setup) .subhead{font-size:.95rem;color:var(--lavender)}
+body:not(.setup) footer{margin:6px 0}
+#info{border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px 16px;padding:13px 0;color:#b5acc6;font-size:.82rem;font-variant-numeric:tabular-nums}
+#info strong{color:#ded5f0;font-weight:600}
+#version{margin-left:5px;color:#d3b7ff}
+#outputInfo{text-align:right}
+.setup #info{display:none}
+@media(max-width:760px){
+ #info{display:flex;flex-wrap:wrap;justify-content:center;text-align:center}
+ #info>span:first-child{width:100%}
+}
+body.simpleView:not(.setup) #groups section:not([hidden])~section:not([hidden]){border-top:1px solid var(--line);margin-top:12px;padding-top:14px}
+.simpleView .row small,.simpleView #groups .mode-card small{display:none}
+#artDetail{overflow-wrap:anywhere}
+@media(max-width:780px){
+.header{position:static;background:transparent}
+body:not(.setup) #walk{grid-template-columns:minmax(0,1fr);gap:10px}
+body:not(.setup) #walk{padding:14px}
+body:not(.setup) #visual{position:static;padding:0}
+#guideArt{max-width:300px}
+#tabs button{padding:9px 10px;font-size:.85rem}
+.capture .actions button{padding:10px 9px;font-size:.86rem}
+body:not(.setup) .mode-card,.setup .mode-card{min-height:40px}
+.header-actions{gap:8px}
+#status{width:100%;text-align:center}.header-actions{justify-content:center}
+#view{margin:0}
+}
+@media(max-width:430px){
+main{padding:12px}
+body:not(.setup) .mode-card small{display:none}
+#tabs button{font-size:.82rem}
+.capture{width:100%}
+.capture .actions{display:grid;grid-template-columns:minmax(0,.72fr) repeat(2,minmax(0,1fr));gap:5px}
+.capture .actions button{padding:8px 4px;min-height:44px;height:100%;font-size:.84rem}
+#captureToggle{min-width:0}
+#tabs{width:100%;justify-content:center}
+#tabs button{padding:10px 9px}
+#guideReview>div{font-size:.9rem;gap:8px;padding:9px 0}
+#guideActions button{min-height:42px}
+.header h1{font-size:1.38rem}
+#guideArt{max-width:280px}
+
+#captureMsg{grid-column:1/-1}
+
+}
+
+.view-switch{display:inline-flex;align-items:center;gap:3px;background:#191724;border:1px solid #41394f;border-radius:13px;padding:4px}
+.view-switch button{background:transparent;border:1px solid transparent;color:#c7bed5;font-size:.88rem;font-weight:550;padding:8px 13px}
+.view-switch button[aria-pressed=true]{background:#413058;border-color:#8969ac;color:#f3e9ff}
+.view-switch #setup{color:#dcc4ff}
+.view-switch #setup:before{content:"";display:inline-block;width:6px;height:6px;border:1.5px solid currentColor;transform:rotate(45deg);margin:0 9px 1px 0}
+.view-switch button:not(:disabled):hover{background:#352946}
+#outputInfoPanel{min-width:0;max-width:100%;margin:12px auto 0;overflow-wrap:anywhere}
+#status{display:inline-block;max-width:100%;color:#d8c9f1;line-height:1.45;font-size:.88rem}
+#captureMsg:not(:empty){margin-top:6px;color:#ffcaad}
+#diagnosticsPanel{margin:10px auto 0;background:transparent;padding:0;border:0;font-size:.82rem;min-width:0}
+#diagnosticsPanel summary{color:#b5a8c7;font-weight:500;padding:6px 0}
+#diagnosticsPanel[open]{text-align:left;border-top:1px solid var(--line);border-radius:0;padding-top:6px}
+#diagnosticsPanel[open] summary{text-align:center}
+#diagnosticsPanel .metrics{margin:8px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+#diagnosticsPanel .metrics strong{font-size:1rem}
+#diagnostics{max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+#visual:has(details[open]){position:static;align-self:start}
+.mapping #stripSection #outputInfoPanel small{display:block}
+#edgeMap{min-width:0}
+@media(max-width:780px){
+.header{justify-content:center;gap:12px}
+.view-switch button{min-height:38px;padding:7px 12px}
+#outputInfoPanel{margin-top:6px}
+#diagnosticsPanel{margin-top:4px}
+}
+@media(max-width:380px){
+.view-switch button{font-size:.8rem;padding:7px 8px}
+.view-switch #setup:before{display:none}
+}
+body:not(.setup).mapping #stripSection{grid-template-columns:minmax(0,1fr) var(--field)}
+body:not(.setup) #edgeMap{margin:0}
+.mapping #stripSection #artDetail{display:block}
+#calNote{overflow-wrap:anywhere}
+#patternSelect{margin-top:12px;max-width:100%}
+/* Shared control sizing and alignment for settings and guided setup. */
+:root{--control:38px;--field:4.75rem;--gap:8px;--action:.9rem}
+body{line-height:1.4}
+h1,h2{line-height:1.2}
+#walk>div,#groups section,.inputs,#toolbar{min-width:0}
+#groups label,#artTitle{font-size:.95rem;line-height:1.35}
+#groups small,#artDetail,#guideHelp,#calNote{font-size:.875rem;line-height:1.5}
+#groups .row small{margin-top:4px}
+#groups .subhead{font-size:.9rem;margin:16px 0 4px}
+#groups .inputs,#groups .actions,#guideActions,#settingsActions,.capture .actions{gap:var(--gap)}
+button,select,input:not([type=hidden]):not([type=checkbox]),#diagnosticsPanel summary{min-height:var(--control)}
+button,#tabs button,.view-switch button,.capture .actions button,#settingsActions button,#guideActions button,#groups .actions button{
+ font-size:var(--action);line-height:1.25;padding:8px 12px;font-weight:550;min-height:var(--control)}
+button.primary,#tabs button[aria-pressed=true]{font-weight:650}
+input,select{font-size:1rem;line-height:1.25}
+#groups input[type=number]{font-variant-numeric:tabular-nums;text-align:center;width:var(--field);padding-inline:5px}
+#groups .inputs:has(input[type=range]){grid-template-columns:minmax(0,1fr) var(--field) 2.4rem;gap:var(--gap)}
+#groups .inputs input[type=range]{height:var(--control);cursor:pointer;background:transparent}
+#groups .unit{font-size:.875rem;white-space:nowrap}
+#groups .inputs select,#patternSelect{width:100%}
+#groups #profileRow select{width:auto}
+#groups .row:has(input[type=checkbox]) label{display:flex;align-items:center;min-height:var(--control);cursor:pointer}
+#groups .inputs input[type=checkbox]{cursor:pointer;width:22px;height:22px}
+#groups .inputs:has(#Wled){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#Wled,#groups .inputs:has(#Wled)>div{grid-column:1/-1;width:100%;overflow-wrap:anywhere}
+#groups .inputs:has(#Wled)>div:empty{display:none}
+#groups .inputs:has(#Wled)>div button{width:100%;margin-top:6px;overflow-wrap:anywhere}
+#groups .actions:has(#calNext:not([hidden]),#calBack:not([hidden])){margin-top:10px;align-items:stretch}
+#patternSelect{margin-top:8px}
+#guide .actions{justify-content:space-between}
+#diagnosticsPanel summary{padding:9px 0}
+#status:empty{display:none}
+#groups .mode-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+#groups .mode-card{display:flex;align-items:center;gap:8px;padding:9px 12px;font-size:.93rem;min-height:var(--control)}
+#groups .mode-card strong{font-weight:600}
+#groups .mode-card small{font-size:.82rem;margin:0}
+.simpleView #groups .mode-card,.setup #groups .mode-card{justify-content:center}
+.mapping #stripSection .row{padding-block:6px}
+.mapping #stripSection .inputs:has(:is(#Offset,#CornerGap)){display:flex;justify-content:flex-end}
+.mapping #stripSection select{width:100%;min-width:0}
+.mapping #stripSection .row:has(select){grid-template-columns:minmax(0,1fr) minmax(0,48%)}
+.mapping #stripSection .edgeRow label:before{flex-shrink:0}
+.mapping #stripSection .countRow .inputs{justify-content:flex-end}
+.mapping #stripSection .countRow input{width:var(--field)}
+#tabs{display:flex;flex-wrap:wrap}
+#tabs button{padding-inline:14px}
+@media(min-width:901px){
+ body:not(.mapping) #walk #groups .row:has(input[type=range]){
+  grid-template-columns:minmax(0,31%) minmax(0,1fr);gap:4px 12px}
+ body:not(.mapping) #walk #groups .row:has(input[type=range])>div:first-child{display:contents}
+ body:not(.mapping) #walk #groups .row:has(input[type=range]) small{grid-row:2;grid-column:1/-1;margin:0}
+}
+@media(max-width:780px),(pointer:coarse){:root{--control:44px}}
+@media(max-width:780px){
+ :root{--action:.875rem}
+ main{padding:10px clamp(12px,3vw,20px) 20px}
+ #walk>div:first-child{width:100%}
+ #tabs button,.view-switch button,#settingsActions button,.capture .actions button{padding:8px 6px}
+ #tabs{width:100%;display:flex}
+ #tabs button{flex:1 1 30%;white-space:normal}
+ #settingsActions,#toolbar{width:100%}
+ #settingsActions button{flex:1;min-width:0}
+ .capture .actions{display:grid;grid-template-columns:minmax(0,.85fr) repeat(2,minmax(0,1fr));align-items:stretch}
+ #settingsActions button,.capture .actions button{height:auto;min-height:var(--control);align-self:stretch}
+ #captureToggle{min-width:0}
+ #groups .actions:has(#calCancel:not([hidden])) button{flex:1 1 40%}
+ #guideActions button{padding-inline:10px}
+ .mapping #stripSection select{max-width:100%}
+ #guideReview>div{align-items:baseline}
+ #guideReview>div span{flex-shrink:1}
+ #info{gap:6px 12px}
+}
+@media(max-width:480px){
+ .view-switch{width:100%;display:grid;grid-template-columns:.78fr 1fr 1.24fr}
+ .view-switch #setup:before{display:none}
+ .view-switch button{padding-inline:2px}
+ #groups .inputs:has(#Wled) button{padding-inline:5px}
+ #groups .actions:has(#calNext:not([hidden]),#calBack:not([hidden])) button{min-width:0;padding-inline:7px}
+ #groups #profileRow{grid-template-columns:minmax(0,1fr) minmax(0,48%)}
+ #groups #profileRow select{width:100%}
+}
+@media(max-width:360px){
+ :root{--gap:6px;--field:4.2rem;--action:.8125rem}
+ #groups label{font-size:.9rem}
+ #tabs button,.capture .actions button{padding-inline:2px}
+}
+@media(min-width:781px){
+ body:not(.setup).mapping #stripSection .row:has(select){grid-template-columns:minmax(0,1fr) max(48%,11.5rem)}
+ #groups select{
+  appearance:none;-webkit-appearance:none;
+  padding-right:30px;
+  background-image:linear-gradient(45deg,transparent 48%,#d5c9e6 50% 70%,transparent 72%),
+                   linear-gradient(-45deg,transparent 48%,#d5c9e6 50% 70%,transparent 72%);
+  background-position:right 17px center,right 12px center;
+  background-size:6px 6px;background-repeat:no-repeat;
+ }
+}
+@media(forced-colors:active){
+ #groups select{appearance:auto;background-image:none;padding-right:8px}
+}
+</style>
+<main><header class="header"><h1>Ambilight Studio</h1><div class="view-switch" role="group" aria-label="Settings view">
+<button type="button" data-view="simple" disabled>Simple</button>
+<button type="button" data-view="advanced" disabled>Advanced</button>
+<button type="button" id="setup" disabled>Guided setup</button>
+</div><input type="hidden" id="view" value="simple"></header>
+<section id="guide" hidden>
+<div class="actions"><span id="guideCount"></span><button type="button" id="exitGuide">Exit setup</button></div>
+<progress id="guideProgress" aria-label="Setup progress"></progress>
+<h2 id="guideTitle" tabindex="-1"></h2><p id="guideHelp"></p>
+<div id="edgeMap" hidden>
+<div id="edgeStatus" role="status"></div>
+</div>
+<small>Continuing saves this step. Back or Exit discards unsaved edits on this step.</small>
+</section>
+<nav id="tabs" aria-label="Settings groups"></nav>
+<form id="form" novalidate><div id="walk"><div><div id="groups"></div><div id="guideReview" hidden></div></div>
+<div id="visual" hidden><div id="tvFrame"><canvas id="guideArt" width="800" height="548" aria-describedby="artTitle artDetail"></canvas><button id="calStart" type="button" hidden>Calibrate</button><button id="edgeCalibrate" type="button" hidden>Calibrate</button></div>
+<strong id="artTitle"></strong><small id="artDetail"></small>
+<div id="outputInfoPanel">
+<p id="status" role="status">Connecting…</p>
+<div id="captureMsg" role="status"></div>
+<details id="diagnosticsPanel" hidden><summary>Capture diagnostics</summary><div class="metrics"><div><small>Active zones</small><strong id="zones">—</strong></div><div><small>Scans / sec</small><strong id="fps">—</strong></div><div><small>Changes / sec</small><strong id="changes">—</strong></div><div><small>Audio level</small><strong id="audioLevel">—</strong></div><div><small>Bass / mid / treble</small><strong id="audioBands">—</strong><div class="audio-bars"><div><i id="bassBar"></i></div><div><i id="midBar"></i></div><div><i id="trebleBar"></i></div></div></div><div><small>Audio received</small><strong id="audioBytes">—</strong></div></div>
+<small id="clipping" aria-live="off"></small><pre id="diagnostics">Waiting for capture…</pre></details>
+</div></div></div>
+<footer><div id="guideActions" hidden><button type="button" id="guideBack">Back</button><button type="button" id="guideNext" class="primary">Save &amp; continue</button></div><div id="settingsActions"><button type="button" class="primary" id="apply" disabled>Apply settings</button><button type="button" id="defaults" disabled>Reset section</button></div><div id="toolbar"><section class="capture">
+<div class="actions"><button type="button" id="captureToggle" data-action="start" disabled>Checking…</button><button type="button" id="restartCapture" data-action="restart" disabled>Restart capture</button><button type="button" id="syncOutput" disabled title="Pause or resume frames to WLED without restarting capture">Pause output</button></div></section>
+</div>
+<span role="status" id="msg"></span></footer></form>
+<div id="info" role="contentinfo">
+<span><strong>Ambilight Studio</strong> <span id="version"></span></span>
+<span id="controllerInfo"></span><span id="outputInfo"></span>
+</div></main>
+<script>
+'use strict';
+var fields=[], saved={}, inputs={}, pending=false, customProfile=false, syncBusy=false, syncEpoch=0;
+var el=function(id){return document.getElementById(id)};
+function request(url,opts){return fetch(url,opts).then(function(r){return r.json().then(function(d){if(!r.ok)throw Error(d.error||'Request failed');return d;});});}
+function node(tag,parent,txt){var n=document.createElement(tag);parent.appendChild(n);if(txt!==undefined)n.textContent=txt;return n;}
+function values(){var d={};fields.forEach(function(f){if(f.key==='UiView')d[f.key]=el('view').value;else d[f.key]=f.type==='toggle'?inputs[f.key].main.checked:f.options||f.type==='color'||f.type==='ipv4'?inputs[f.key].main.value:Number(inputs[f.key].main.value);});return d;}
+function change(){
+ if(edgeTesting)queueEdges();
+ if(step)queuePattern();
+ var v=values();
+ setView(v);
+ var dirty=fields.some(function(f){return f.key!=='UiView'&&saved[f.key]!==v[f.key];});
+ el('apply').disabled=!dirty||pending;
+ el('setup').disabled=pending||dirty;
+ el('setup').title=dirty?'Apply changes before setup':'';
+ el('msg').textContent=dirty?'Unsaved changes':'';
+}
+function fill(d){el('view').value=d.UiView||'simple';fields.forEach(function(f){if(f.key==='UiView'||!inputs[f.key]||!inputs[f.key].main)return;var i=inputs[f.key];if(f.type==='toggle')i.main.checked=d[f.key];else i.main.value=d[f.key];if(i.range)i.range.value=d[f.key];if(i.cards)i.cards.querySelectorAll('.mode-card').forEach(function(c){c.setAttribute('aria-pressed',String(c.dataset.value===i.main.value));c.classList.toggle('selected',c.dataset.value===d[f.key]);});});change();setView();}
+var activeGroup='Lighting';
+function applies(f,v){
+ var picture=v.Lighting!=='tv-audio', combined=v.Lighting==='screen-audio';
+ if(['Blend','Glow','Smooth'].indexOf(f.key)>=0)return picture;
+ if(f.group==='TV audio'){
+  if(v.Lighting==='screen')return false;
+  if(f.key==='AudioBlend')return combined;
+  if(combined&&v.AudioBlend===0)return false;
+  var effects={ImpactEffect:'impact',BalancedEffect:'balanced',MusicEffect:'music',AudioReaction:'custom'};
+  var pictureEffect=f.key.indexOf('Picture')===0;
+  var profile=effects[pictureEffect?f.key.slice(7):f.key];
+  if(profile)return pictureEffect===combined&&profile===v.AudioSampling;
+  if(['AudioSensitivity','AudioResponse','CustomDetector','CustomThreshold'].indexOf(f.key)>=0)return v.AudioSampling==='custom';
+  return true;
+ }
+ if(f.group==='Capture'&&!picture)return false;
+ if(['Hdr','Reference','ZonesMode','Zones','Depth'].indexOf(f.key)>=0){
+  if(!picture||v.Source==='sampler')return false;
+  if(f.key==='Reference')return v.Hdr!=='off';
+  if(f.key==='Zones')return v.ZonesMode==='custom';
+ }
+ return picture||['Saturation','ImmediatePicture'].indexOf(f.key)<0;
+}
+function setView(v){
+ el('controllerInfo').textContent=saved.Wled&&saved.Wled!=='127.0.0.1'?'WLED · '+saved.Wled:'WLED not configured';
+ el('outputInfo').textContent=String(saved.Protocol||'').toUpperCase()+' · '+saved.Leds+' LEDs';
+ v=v||values();
+ var simple=!guiding&&v.UiView==='simple',available={};
+ document.querySelectorAll('[data-view]').forEach(function(button){
+  button.setAttribute('aria-pressed',String(v.UiView===button.dataset.view));
+ });
+ if(guiding)renderGuide(v);
+ var basic=['Wled','AudioBlend','AudioSampling'];
+ el('profileRow').hidden=v.Lighting==='tv-audio';
+ el('profile').value=customProfile?'Custom':Object.keys(profiles).filter(function(name){
+  var preset=profiles[name];
+  return Object.keys(preset).every(function(key){return v[key]===preset[key];});
+ })[0]||'Custom';
+ var liveMode=saved.Lighting;
+ ['zones','fps','changes','audioLevel','audioBands','audioBytes'].forEach(function(id,i){
+  el(id).parentNode.hidden=simple||(i<3?liveMode==='tv-audio':liveMode==='screen');
+ });
+ if(!guiding)document.querySelector('.metrics').hidden=simple;
+ el('defaults').textContent=simple?'Reset lighting & audio':'Reset section';
+ el('total').textContent=(v.TopCount+v.RightCount+v.BottomCount+v.LeftCount)+' LEDs · Include disabled edges in the count.';
+ var sampler=v.Source==='sampler';
+ var mode=inputs.SampleMode.main;
+ var depthSaved=['inner','median','weighted'].indexOf(v.SampleMode)>=0;
+ Array.prototype.forEach.call(mode.options,function(o){
+  var depthOnly=['inner','median','weighted'].indexOf(o.value)>=0;
+  o.hidden=sampler&&((depthOnly&&o.value!==v.SampleMode)||(depthSaved&&o.value==='average'));
+  o.textContent=sampler&&(depthOnly||o.value==='average')?(depthOnly?'Per zone':'Per zone'):inputs.SampleMode.field.options[o.value];
+ });
+ inputs.Fallback.heading.textContent=sampler?'TV color sampler':'TV sampler · fallback only';
+ if(step&&(simple||activeGroup!=='Color'))endPattern();
+ el('diagnosticsPanel').hidden=simple||guiding;
+ el('tabs').style.display=simple||guiding?'none':'';
+ fields.forEach(function(f){
+  if(!inputs[f.key])return;
+  var visible=applies(f,v)&&(!simple||f.group==='Lighting'||basic.indexOf(f.key)>=0||/Effect$|Reaction$/.test(f.key));
+  if(guiding)visible=visible&&guidePage().groups.indexOf(f.group)>=0&&
+    (!guidePage().keys||guidePage().keys.indexOf(f.key)>=0);
+  var item=inputs[f.key];
+  var tuning=['Blend','Glow','Smooth'].indexOf(f.key)>=0;
+  item.main.closest('.row').hidden=!visible||(tuning&&el('profile').value!=='Custom');
+  if(item.heading)item.heading.hidden=!visible||simple||(f.key==="Red"&&step!==0);
+  item.visible=visible;
+  if(visible)available[f.group]=true;
+ });
+ if(!guiding&&(simple||!available[activeGroup]))activeGroup='Lighting';
+ el('defaults').hidden=guiding;
+ if(!simple&&(activeGroup==='Strip'||activeGroup==='Connections'))el('defaults').textContent='Reset edits';
+ Array.prototype.forEach.call(el('groups').children,function(section,i){
+  var group=section.querySelector('h2').textContent,tab=el('tabs').children[i];
+  section.hidden=!available[group]||(!guiding&&!simple&&activeGroup!==group);
+  tab.style.display=available[group]?'':'none';
+  tab.setAttribute('aria-pressed',String(activeGroup===group));
+ });
+ document.body.classList.toggle('simpleView',simple);
+ if(!guiding){
+  var map=activeGroup==='Strip';
+  document.body.classList.toggle('mapping',map);
+  el('edgeMap').hidden=!map;
+  el('edgeCalibrate').hidden=!map;
+  if(!map&&(edgeTesting||edgeProbe))stopEdges();
+  el('visual').hidden=false;
+  if(el('visual').parentNode!==el('walk'))el('walk').appendChild(el('visual'));
+  if(map&&!edgeTesting&&!edgeProbe)el('edgeStatus').textContent='';
+  if(map&&el('edgeMap').parentNode!==el('visual'))el('visual').insertBefore(el('edgeMap'),el('outputInfoPanel'));
+  guideArt();
+ }
+ placeOutputInfo();
+}
+// A profile is derived from the sliders so it cannot drift from saved settings.
+var profiles={
+ Standard:{Smooth:125,Blend:0,Glow:0},
+ Gaming:{Smooth:40,Blend:0,Glow:0},
+ Cinema:{Smooth:300,Blend:32,Glow:4},
+ Zen:{Smooth:850,Blend:60,Glow:12}
+};
+function addProfiles(section){
+ var row=node('div',section);row.className='row';row.id='profileRow';
+ var left=node('div',row);
+ node('label',left,'Lighting profile').htmlFor='profile';
+ node('small',left,'Choose Custom to adjust blending, minimum glow and smoothing.');
+ var select=node('select',node('div',row));select.id='profile';
+ Object.keys(profiles).forEach(function(name){node('option',select,name).value=name;});
+ var custom=node('option',select,'Custom');custom.value='Custom';
+ select.onchange=function(){
+  customProfile=select.value==='Custom';
+  if(customProfile){change();return;}
+  var preset=profiles[select.value];
+  Object.keys(preset).forEach(function(key){
+   inputs[key].main.value=inputs[key].range.value=preset[key];
+  });
+  change();
+ };
+}
+var step=0, expiry, updatePattern, beforeCalibration, patternQueue=Promise.resolve();
+function hdrAvailable(v){return v.Lighting!=='tv-audio'&&v.Source!=='sampler'&&v.Hdr!=='off';}
+function calibrationSteps(){
+ var v=values();
+ return patches.filter(function(p){
+  if(p[1]===7)return hdrAvailable(v);
+  if(p[1]===6)return v.Lighting!=='tv-audio';
+  return true;
+ });
+}
+function lastStep(){return calibrationSteps().length;}
+// Keep the helper's existing pattern IDs independent of UI order.
+var patches=[
+ ['Red',1,'Only red should light up. Check for a swapped channel before adjusting red gain.',['Red'],'#ed3434'],
+ ['Green',2,'Only green should light up. Compare its strength with the other primaries.',['Green'],'#21ca56'],
+ ['Blue',3,'Only blue should light up. Adjust blue gain if it overwhelms the other channels.',['Blue'],'#355aff'],
+ ['White balance',4,'Adjust the RGB gains until the strip looks neutral. Lower the strongest channel first.',['Red','Green','Blue']],
+ ['Gamma',5,'Look for six distinct bands from dim to bright. Lower gamma if the first bands disappear.',['Gamma']],
+ ['Saturation',6,'Aim for a warm peach tone. Increase saturation if it looks washed out, or lower it if it looks too orange.',['Saturation'],'#e49768'],
+ ['HDR reference white',7,'Compare the six HDR levels. Raise reference white if highlights merge, or lower it for brighter midtones.',['Reference']]
+];
+function sendPattern(n){
+ var v=values(),body={step:n?calibrationSteps()[n-1][1]:0,values:[v.Red,v.Green,v.Blue,v.Gamma,v.Saturation]};
+ if(body.step===7)body.values.push(v.Reference);
+ patternQueue=patternQueue.then(function(){
+  if(n&&(n!==step||document.hidden))return;
+  return request('calibrate',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)});
+ }).catch(function(e){el('calNote').textContent=e.message;});
+}
+function queuePattern(){
+ clearTimeout(updatePattern);
+ updatePattern=setTimeout(function(){if(step)showPattern(step);},180);
+}
+function focusCalibration(){
+ var targets=step?calibrationSteps()[step-1][3]:[];
+ inputs.Red.heading.hidden=guiding||step!==0;
+ ['Red','Green','Blue','Gamma','Black','Saturation','Reference'].forEach(function(key){
+  el(key).closest('.row').classList.toggle('inactiveGain',!!(step&&targets.indexOf(key)<0));
+ });
+}
+function showPattern(n){
+ clearTimeout(expiry);clearTimeout(updatePattern);
+ if(!step)beforeCalibration=values();
+ step=n;
+ var targets=calibrationSteps(),patch=targets[n-1];
+ el('patternSelect').hidden=false;
+ el('patternSelect').textContent='';
+ targets.forEach(function(p,i){
+  var option=node('option',el('patternSelect'),(i+1)+' · '+p[0]);
+  option.value=String(i+1);
+ });
+ el('patternSelect').value=String(n);
+ el('calNote').textContent=patch[2]+(guiding?'':' Test ends in 15 seconds.');
+ el('calBack').textContent='Previous';
+ el('calNext').textContent=n===targets.length?'Finish':guiding?'Next · '+targets[n][0]:'Next';
+ el('calCancel').hidden=guiding;
+ el('calNext').hidden=guiding&&n===lastStep();
+ if(guiding&&n===lastStep())el('calNote').textContent+=' Save & continue to finish.';
+ el('calBack').hidden=n===1;
+ focusCalibration();guideArt();sendPattern(n);
+ expiry=guiding?setTimeout(refreshCalibration,6000):setTimeout(endPattern,15000);
+}
+function refreshCalibration(){
+ if(!step||!guiding||pending||document.hidden||activeGroup!=='Color')return;
+ sendPattern(step);
+ expiry=setTimeout(refreshCalibration,6000);
+}
+function startPreview(){
+ if(!guiding||pending||document.hidden)return;
+ if(guidePage().check)startEdges();
+ else if(activeGroup==='Color'&&!step)showPattern(Math.min(resumeColor,lastStep()));
+}
+var resumeColor=1;
+function suspendPreview(){
+ if(guiding&&step)resumeColor=step;
+ endPattern();stopEdges();
+}
+function endPattern(){
+ if(!step)return;
+ step=0;focusCalibration();guideArt();clearTimeout(expiry);clearTimeout(updatePattern);sendPattern(0);
+ ['calNext','calCancel','calBack'].forEach(function(id){el(id).hidden=true;});
+ el('patternSelect').hidden=true;
+ el('calNote').textContent=guiding?'Test ended. Save & continue to keep these settings.':'Test ended. Apply settings to save slider changes.';
+}
+function addCalibration(section){
+ var bar=node('div',section);bar.className='actions';
+ function button(id,label,fn){
+  var b=node('button',bar,label);b.type='button';b.id=id;b.onclick=fn;b.hidden=true;
+ }
+ el('calStart').onclick=function(){showPattern(1);};
+ button('calBack','Back',function(){showPattern(step-1);});
+ button('calNext','Next',function(){if(step===lastStep())endPattern();else showPattern(step+1);});
+ button('calCancel','Cancel',function(){endPattern();fill(beforeCalibration);el('calNote').textContent='Calibration cancelled.';});
+ var picker=node('select',section);picker.id='patternSelect';picker.hidden=true;
+ picker.setAttribute('aria-label','Calibration target');
+ picker.onchange=function(){showPattern(Number(picker.value));};
+ var note=node('small',section,'Check the individual color channels, then fine-tune white balance and gamma. Each target lasts 15 seconds.');
+ note.id='calNote';note.setAttribute('role','status');
+}
+
+var headings={ZonesMode:'Full picture',Hdr:'HDR decoding',Fallback:'TV color sampler',Red:'White balance',Top:'Edges and LED counts',Protocol:'Streaming',HaButtons:'Home Assistant',CustomThreshold:'Custom response'};
+function placeOutputInfo(){
+ var host=guiding&&guidePage().check?el('edgeMap'):el('visual');
+ var panel=el('outputInfoPanel');
+ if(panel.parentNode!==host)host.appendChild(panel);
+ panel.hidden=guiding&&!guidePage().review&&!needsCapture&&!el('captureMsg').textContent;
+}
+function draw(data){
+ el('version').textContent=data.version?'v'+data.version:'';
+ fields=data.fields.filter(function(f){return !f.hidden&&f.key!=='Sync';});saved=data.values;updateSync(saved.Sync);var sections={};
+ fields.forEach(function(f){
+  if(f.key==='UiView')return;
+  var section=sections[f.group];if(!section){section=node('section',el('groups'));sections[f.group]=section;node('h2',section,f.group);
+   var tab=node('button',el('tabs'),f.group);
+   section.hidden=Object.keys(sections).length>1;
+   tab.setAttribute('aria-pressed',String(!section.hidden));
+   tab.onclick=function(){
+    activeGroup=f.group;setView();
+   };}
+  if(f.group==='Strip'&&!section.id){section.id='stripSection';section.appendChild(el('edgeMap'));}
+  if(f.key==='Saturation')addCalibration(section);
+  if(f.key==='Blend')addProfiles(section);
+  var heading=headings[f.key]?node('div',section,headings[f.key]):null;
+  if(heading)heading.className='subhead';
+  if(f.key==='Top')node('small',section).id='total';
+  var row=node('div',section);row.className='row';var left=node('div',row),label=node('label',left,f.label);label.htmlFor=f.key;
+  if(f.group==='Strip'&&/^(Top|Right|Bottom|Left)/.test(f.key)){
+   if(/Count$/.test(f.key))row.classList.add('countRow');
+   else {
+    row.classList.add('edgeRow');
+    var color=edgeColors[f.key];
+    row.style.setProperty('--edge',color);
+   }
+  }
+  if(f.hint)node('small',left,f.hint);
+  var right=node('div',row);right.className='inputs';var i={field:f,heading:heading};inputs[f.key]=i;
+  if(f.type==='count'){i.main=node('input',right);i.main.type='number';i.main.min=f.min;i.main.max=f.max;i.main.required=true;}
+  else if(f.type==='toggle'){i.main=node('input',right);i.main.type='checkbox';}
+  else if(f.type==='color'){i.main=node('input',right);i.main.type='color';}
+  else if(f.type==='ipv4'){i.main=node('input',right);i.main.type='text';i.main.inputMode='decimal';i.main.autocomplete='off';i.main.pattern='(?:25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}';i.main.required=true;}
+  else if(f.options||f.choices){
+   if(f.key==='Lighting'){
+    row.className='row mode';i.main=node('select',right);i.main.style.display='none';
+    var cards=node('div',right);cards.className='mode-cards';i.cards=cards;
+    (f.choices||Object.keys(f.options)).forEach(function(k){
+     var o=node('option',i.main,f.options?f.options[k]:k);o.value=k;
+     var card=node('button',cards);card.type='button';card.className='mode-card';card.dataset.value=k;
+     node('strong',card,f.options[k]);node('small',card,k==='screen'?'Picture colors':k==='screen-audio'?'Picture + live audio':'Live TV audio');
+     card.onclick=function(){i.main.value=k;change();cards.querySelectorAll('.mode-card').forEach(function(c){c.setAttribute('aria-pressed',String(c.dataset.value===i.main.value));c.classList.toggle('selected',c.dataset.value===k);});};
+    });
+    cards.querySelectorAll('.mode-card').forEach(function(c){c.setAttribute('aria-pressed',String(c.dataset.value===i.main.value));c.classList.toggle('selected',c.dataset.value===saved.Lighting);});
+   } else {
+    i.main=node('select',right);(f.choices||Object.keys(f.options)).forEach(function(k){var o=node('option',i.main,f.options?f.options[k]:k);o.value=k;});
+   }
+  }
+  else{i.range=node('input',right);i.range.type='range';i.range.setAttribute('aria-label',f.label);i.main=node('input',right);i.main.type='number';i.main.required=true;
+   [i.range,i.main].forEach(function(n){n.min=f.min;n.max=f.max;n.step=1;});i.range.oninput=function(){i.main.value=i.range.value;change();};
+   node('span',right,f.unit).className='unit';
+  }
+  i.main.id=f.key;
+  if(f.key==='Wled'){
+   addDiscovery(right,i.main);
+   i.main.oninput=i.main.onchange=change;
+  } else {
+   i.main.oninput=i.main.onchange=function(){if(i.range)i.range.value=i.main.value;change();};
+  }
+ });
+ document.querySelectorAll('[data-view]').forEach(function(button){
+  button.disabled=false;
+  button.onclick=function(){
+   if(pending||guiding||el('view').value===button.dataset.view)return;
+   var choice=button.dataset.view;
+   el('view').value=choice;
+   change();
+   document.querySelectorAll('[data-view]').forEach(function(b){b.disabled=true;});
+   guidePost('settings',{UiView:choice}).then(function(){
+    saved.UiView=choice;
+   }).catch(function(){
+    el('msg').textContent='Could not save view preference.';
+   }).then(function(){
+    document.querySelectorAll('[data-view]').forEach(function(b){b.disabled=false;});
+   });
+  };
+ });
+ el('view').value=saved.UiView||'simple';
+ fill(saved);el('defaults').disabled=false;
+ if(saved.SetupDone===false)beginGuide();
+}
+var guiding=false, page=0, guidePages=[], controllerCount=0, edgeTesting=false, edgeExpiry;
+var setupSteps=[
+ {title:'Connect your WLED controller',groups:['Connections'],keys:['Wled','Protocol'],help:'Find WLED or enter its address. Keep DDP unless you use DNRGB. Connecting may turn on the strip.'},
+ {title:'Map your strip',groups:['Strip'],check:true,help:'Match the lights to the front view. The arrow marks LED 1 and strip direction. Count LEDs even on disabled edges.'},
+ {title:'Choose your lighting',groups:['Lighting'],help:'Choose what drives the lights. Try Zen for softer transitions or Custom to tune the sliders.'},
+ {title:'Choose picture capture',groups:['Capture'],keys:['Source','Bars','Hdr','Fallback'],help:'Start with full picture and fallback. Use the TV sampler if full picture is unavailable.'},
+ {title:'Tune the sound response',groups:['TV audio'],help:'Play music or a video with sound. Choose a profile and effect. In combined mode, raise audio intensity to make accents more visible.'},
+ {title:'Calibrate the colors',groups:['Color'],help:'Watch the strip as you step through the tests, or select a target directly. Save & continue ends calibration.'},
+ {title:'Review your setup',groups:[],review:true,help:'Check your strip output. Go back to adjust a step or finish to return to settings.'}
+];
+function guidePage(){return guidePages[page];}
+function pagesFor(v){
+ return setupSteps.filter(function(item){
+  return !(item.groups[0]==='Capture'&&v.Lighting==='tv-audio'||item.groups[0]==='TV audio'&&v.Lighting==='screen');
+ });
+}
+var needsCapture=false,stripFrame='',audioBands=null;
+var previewState='Waiting for output…',captureMode='Connecting…',activeZones=0;
+var captureInfo={rows:null,columns:null,hdr:false},captureArt;
+function captureSummary(data,text){
+ function inset(match){return match?Math.min(.34,parseFloat(match[1].replace(',','.'))/100):null;}
+ var plane=text.match(/(\d+)x(\d+) video plane/);
+ captureInfo={width:plane?+plane[1]:960,height:plane?+plane[2]:540,rows:inset(text.match(/top\/bottom inset ([\d.,]+)\s*%/)),columns:inset(text.match(/side inset ([\d.,]+)\s*%/)),hdr:/HDR10 PQ/.test(text)};
+ var regions=text.match(/(\d+) regions/);
+ var inactive={stopped:'Capture stopped',starting:'Starting capture',waiting:'No controller',failed:'Capture failed',checking:'Checking capture',stopping:'Stopping capture',backoff:'Retrying capture','validation-backoff':'Checking controller','stop-failed':'Stop failed'};
+ var mode=inactive[data.state];
+ if(!mode){
+  if(/output suspended|waiting for picture|trying full-picture recovery/.test(text))mode='Waiting for picture';
+  else if(/TV audio sync active/.test(text))mode='TV audio';
+  else if(/TV sampled RGB/.test(text))mode='TV sampler';
+  else if(/Hybrid active/.test(text))mode='Hybrid';
+  else if(/video plane/.test(text))mode='Full picture';
+  else mode='Waiting for capture';
+ }
+ captureMode=mode;
+ activeZones=regions&&['Full picture','Hybrid','TV sampler'].indexOf(mode)>=0?Number(regions[1]):0;
+}
+function showsOutput(){
+ return activeGroup==='Lighting'||(activeGroup==='Color'&&!!step);
+}
+function needsPreview(){
+ return fields.length&&!document.hidden&&(showsOutput()||activeGroup==='TV audio'||
+  (!el('diagnosticsPanel').hidden&&el('diagnosticsPanel').open));
+}
+// Precompute the wall illumination once. Only the 48 source colors and
+// weighted pixels outside the bezel change between preview snapshots.
+var wallLight;
+function createWallLight(){
+ var layer=document.createElement('canvas');
+ layer.width=120;layer.height=82;
+ var ctx=layer.getContext('2d'),image=ctx.createImageData(layer.width,layer.height);
+ var pixels=[],sources=[],weights=[],ends=[],offsets=new Uint8Array(48);
+ var lastFrame,lastLayout;
+ var lengths=[16,8,16,8];
+ for(var y=0;y<layer.height;y++)for(var x=0;x<layer.width;x++){
+  var px=(x+.5)*400/layer.width,py=(y+.5)*274/layer.height;
+  if(px>44&&px<356&&py>40&&py<214)continue;
+  // Fade around the bezel, including rounded corners, before the canvas boundary.
+  var gapX=Math.max(38-px,px-362,0),gapY=Math.max(34-py,py-220,0);
+  var distance=Math.sqrt(gapX*gapX+gapY*gapY);
+  if(distance>=32)continue;
+  var fade=Math.min(1,(32-distance)/22);
+  fade=fade*fade*(3-2*fade);
+  var first=sources.length,sum=0;
+  for(var side=0;side<4;side++){
+   var n=lengths[side];
+   for(var j=0;j<n;j++){
+    var t=(j+.5)/n;
+    var dx=px-[38+324*t,362,362-324*t,38][side];
+    var dy=py-[34,34+186*t,220,220-186*t][side];
+    if(side%2){var tmp=dx;dx=dy;dy=tmp;}
+    if(Math.abs(dx)>66||Math.abs(dy)>36)continue;
+    var w=.34*Math.exp(-dx*dx/610-dy*dy/130)+.13*Math.exp(-dx*dx/1150-dy*dy/570);
+    if(w<.002)continue;
+    sources.push([0,16,24,40][side]+j);weights.push(w);sum+=w;
+   }
+  }
+  if(sum){
+   for(var k=first;k<weights.length;k++)weights[k]*=fade/Math.max(1,sum/.93);
+   pixels.push(4*(y*layer.width+x));ends.push(sources.length);
+  }
+ }
+ var ids=new Uint8Array(sources),mix=new Float32Array(weights),rgb=new Uint8Array(144);
+ return function(c,frame,v){
+  if(!frame)return;
+  var counts=[v.TopCount,v.RightCount,v.BottomCount,v.LeftCount];
+  var layout=counts.concat([v.StartCorner,v.Direction,v.Offset,v.CornerGap]).join('/');
+  if(layout!==lastLayout){
+   var total=counts.reduce(function(a,b){return a+b;},0);
+   if(!total)return;
+   var corner=['top-left','top-right','bottom-right','bottom-left'].indexOf(v.StartCorner);
+   var start=counts.slice(0,corner).reduce(function(a,b){return a+b;},0)+v.Offset;
+   var base=0,pos=0;
+   counts.forEach(function(count,side){
+    var n=lengths[side];
+    for(var j=0;j<n;j++){
+     var gap=v.CornerGap||0,local=Math.floor((j+.5)*(count+2*gap)/n-gap);
+     var logical=base+local;
+     var index=v.Direction==='reverse'?start-1-logical:logical-start;
+     offsets[pos++]=local>=0&&local<count?3*Math.floor(((index%total+total)%total)*48/total):255;
+    }
+    base+=count;
+   });
+   lastLayout=layout;lastFrame=null;
+  }
+  if(lastFrame!==frame){
+   for(var channel=0;channel<144;channel++){
+    var offset=offsets[Math.floor(channel/3)];
+    rgb[channel]=offset===255?0:frame.charCodeAt(offset+channel%3);
+   }
+   var data=image.data,k=0;
+   for(var i=0;i<pixels.length;i++){
+    var r=0,g=0,b=0;
+    for(;k<ends[i];k++){
+     var p=3*ids[k],w=mix[k];
+     r+=rgb[p]*w;g+=rgb[p+1]*w;b+=rgb[p+2]*w;
+    }
+    var a=Math.max(r,g,b),out=pixels[i],scale=a?255/a:0;
+    data[out]=r*scale;data[out+1]=g*scale;data[out+2]=b*scale;data[out+3]=a;
+   }
+   ctx.putImageData(image,0,0);lastFrame=frame;
+  }
+  c.save();c.imageSmoothingEnabled=true;c.drawImage(layer,0,0,400,274);c.restore();
+ };
+}
+// Mirror Tuning.Correct for the draft preview without sending settings to WLED.
+function previewRgb(v,r,g,b,primary){
+ var hi=Math.max(r,g,b),lo=Math.min(r,g,b);
+ if(hi<=v.Black)return [0,0,0];
+ var y=(54*r+183*g+19*b)/256,amount=primary?1:v.Saturation/100;
+ if(amount>1&&hi>lo)amount=Math.min(amount,(255-y)/(hi-y),y/(y-lo));
+ function channel(value,gain){
+  var sample=Math.round(y+(value-y)*amount);
+  return 255*Math.pow(sample/255,v.Gamma/100)*v.Brightness*gain/10000;
+ }
+ var rgb=[channel(r,v.Red),channel(g,v.Green),channel(b,v.Blue)];
+ var peak=Math.max.apply(null,rgb);
+ var scale=peak>220&&Math.max(v.Red,v.Green,v.Blue)>100?(255-1225/(peak-185))/peak:1;
+ return rgb.map(function(x){return Math.round(x*scale);});
+}
+function referenceGray(nits,reference){
+ var light=nits/Math.max(1,reference);
+ return Math.round(255*Math.pow(light<=.8?light:1-.04/(light-.6),1/2.4));
+}
+// The example starts as RGB artwork. Convert to limited-range video samples
+// before applying the same four-read rules as Colour.AggregateSamples.
+function previewYuv(rgb){
+ var r=rgb[0],g=rgb[1],b=rgb[2];
+ return [16+Math.round(.183*r+.614*g+.062*b),128+Math.round(-.101*r-.339*g+.44*b),128+Math.round(.44*r-.399*g-.041*b)];
+}
+function chooseSample(list,method,native){
+ function score(a){
+  if(method==='highlight')return native?a[0]:54*a[0]+183*a[1]+19*a[2];
+  return native?(a[1]-128)*(a[1]-128)+(a[2]-128)*(a[2]-128):Math.max.apply(null,a)-Math.min.apply(null,a);
+ }
+ return list.reduce(function(a,b){return score(b)>score(a)?b:a;});
+}
+function zoneSum(list,method){
+ var pick=method==='inner'?list[3]:method==='accent'||method==='highlight'?chooseSample(list,method,true):null;
+ if(pick)return pick.map(function(x){return 4*x;});
+ var sum=[0,0,0];
+ list.forEach(function(a){for(var k=0;k<3;k++)sum[k]+=a[k];});
+ if(method==='average'){
+  for(var i=0;i<4;i++){
+   var odd=list[i],u=4*odd[1]-sum[1],v=4*odd[2]-sum[2];
+   if(u*u+v*v<9*32*32)continue;
+   var a=list[(i+1)%4],b=list[(i+2)%4],c=list[(i+3)%4];
+   if(Math.max(a[1],b[1],c[1])-Math.min(a[1],b[1],c[1])>12||
+      Math.max(a[2],b[2],c[2])-Math.min(a[2],b[2],c[2])>12)continue;
+   return sum.map(function(x,k){return Math.floor((4*(x-odd[k])+1)/3);});
+  }
+ }
+ if(method!=='weighted'&&method!=='median')return sum;
+ return sum.map(function(x,k){
+  var a=list[0][k],b=list[1][k],c=list[2][k],d=list[3][k];
+  if(method==='weighted')return 4*Math.floor((4*a+3*b+2*c+d+5)/10);
+  return 4*Math.floor((x-Math.min(a,b,c,d)-Math.max(a,b,c,d)+1)/2);
+ });
+}
+function zoneRgb(sum){
+ var l=298*(sum[0]-64),u=sum[1]-512,v=sum[2]-512;
+ return [l+459*v,l-55*u-136*v,l+541*u].map(function(x){return Math.max(0,Math.min(255,(x+512)>>10));});
+}
+function samplerEdge(spots,n,blend){
+ var result=[];
+ for(var i=0;i<n;i++){
+  var pos=blend?Math.max(0,Math.min(spots.length-1,(i+.5)*spots.length/n-.5)):Math.floor(i*spots.length/n);
+  var j=Math.floor(pos),t=pos-j;
+  if(!t){result.push(spots[j]);continue;}
+  result.push(spots[j].map(function(x,k){
+   var value=x*(1-t)+spots[j+1][k]*t,low=Math.floor(value);
+   return value-low===.5&&low%2===0?low:Math.round(value);
+  }));
+ }
+ return result;
+}
+function edgeColor(colors,method,sampler){
+ if(method==='side')return [0,1,2].map(function(k){
+  return Math.round(colors.reduce(function(sum,rgb){return sum+rgb[k];},0)/colors.length);
+ });
+ if(sampler&&(method==='accent'||method==='highlight'))return chooseSample(colors,method,false);
+ return null;
+}
+function guideArt(){
+ if(!fields.length)return;
+ var group=guiding?guidePage().groups[0]:activeGroup;
+ el('calStart').hidden=guiding||group!=='Color'||!!step;
+ var review=showsOutput(),v=review&&!step?saved:values();
+ function swatch(r,g,b,primary){return 'rgb('+previewRgb(v,r,g,b,primary).join(',')+')';}
+ el('guideArt').setAttribute('aria-label','Setup illustration');
+ var c=el('guideArt').getContext('2d'),caption='',detail='';
+ c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,400,274);
+ function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);}
+ function gradient(colors){
+  var g=c.createLinearGradient(42,40,358,205);
+  colors.forEach(function(color,i){g.addColorStop(i/(colors.length-1),color);});return g;
+ }
+ function label(text,x,y,size,color){
+  c.font='600 '+size+'px system-ui';c.fillStyle=color||'#f8f5ff';c.textAlign='center';c.fillText(text,x,y);
+ }
+ function dot(x,y,r,color){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();}
+ var spectrum=['#41d6cc','#589cfa','#b481ff','#ff7897','#ffbd6d'];
+ var screen=gradient(['#393450','#151523','#262440']);
+ var lighting=group==='Lighting',capture=group==='Capture',audio=group==='TV audio',color=group==='Color';
+ // Sample an illustrated sunset once per settings change, never the TV framebuffer.
+ var scene=capture?captureExample(v):null;
+ function captureExample(v){
+  var live=v.Source===saved.Source&&activeZones>0;
+  var sampler=v.Source==='sampler'||(live&&captureMode==='TV sampler');
+  var hybrid=!sampler&&v.Source==='hybrid'&&(!live||captureMode==='Hybrid');
+  var hdr=!sampler&&(v.Hdr==='on'||(v.Hdr==='auto'&&live&&captureInfo.hdr));
+  var zones=v.ZonesMode==='match'?Math.min(538,saved.Leds):v.Zones;
+  var probes=sampler?v.Fallback:hybrid?4:0;
+  var pw=captureInfo.width||960,ph=captureInfo.height||540;
+  var cropX=live&&/both|columns/.test(v.Bars)?captureInfo.columns||0:0;
+  var cropY=live&&/both|rows/.test(v.Bars)?captureInfo.rows||0:0;
+  var left=Math.round(pw*Math.min(.25,cropX)),top=Math.round(ph*Math.min(.25,cropY));
+  var dx=316*(sampler?cropX:left/pw),dy=178*(sampler?cropY:top/ph);
+  var w=316-2*dx,h=178-2*dy;
+  if(!captureArt||captureArt.hdr!==hdr)captureArt=paintScene(hdr);
+  var art=captureArt.canvas,pixels=captureArt.pixels;
+  function paintScene(hdr){
+   var art=document.createElement('canvas');art.width=632;art.height=356;
+   var g=art.getContext('2d');g.scale(2,2);
+   var sky=g.createLinearGradient(30,0,95,178);
+   (hdr?['#10265e','#6551ee','#ff5897','#ffb35c','#321450']:['#172754','#6258bf','#d56396','#ffa771','#42285e']).forEach(function(col,i){sky.addColorStop(i/4,col);});
+   g.fillStyle=sky;g.fillRect(0,0,316,178);
+   var sun=g.createRadialGradient(222,85,12,222,85,91);
+   sun.addColorStop(0,'#fff1a7');sun.addColorStop(.28,'#ffb76cd9');sun.addColorStop(1,'#ff536000');
+   g.fillStyle=sun;g.fillRect(0,0,316,178);
+   g.fillStyle=hdr?'#fffef2':'#ffeab1';g.beginPath();g.arc(222,85,24,0,Math.PI*2);g.fill();
+   for(var star=0;star<34;star++){g.fillStyle='#ffffff97';g.fillRect((star*79.7)%316,6+(star*31)%55,1,1);}
+   ['#824689','#50337b','#25214e'].forEach(function(col,i){
+    g.beginPath();g.moveTo(0,178);
+    for(var x=0;x<=316;x+=2)g.lineTo(x,84+i*19+15*Math.sin(x/38+i*1.4)+6*Math.cos(x/12+i)+2*Math.sin(x/4));
+    g.lineTo(316,178);g.fillStyle=col;g.fill();
+   });
+   var water=g.createLinearGradient(0,135,0,178);
+   water.addColorStop(0,'#b05690');water.addColorStop(1,'#343788');
+   g.fillStyle=water;g.fillRect(0,135,316,43);
+   for(var r=0;r<42;r++){g.fillStyle=r%2?'#ffbd827f':'#ffc9b248';g.fillRect(221+Math.sin(r*47)*(8+r*.6)-r*.4,135+r,5+r*.9,.85);}
+   g.fillStyle='#171933';g.beginPath();g.moveTo(0,109);g.lineTo(88,148);g.lineTo(148,178);g.lineTo(0,178);g.fill();
+   return {canvas:art,hdr:hdr,pixels:g.getImageData(0,0,632,356).data};
+  }
+  var frame='',nativeColors=[],markers=[],edges=[];
+  var lengths=[172,97,172,97],starts=[0,172,269,441],mode=v.SampleMode;
+  function xy(side,t,d){return [[w*t,d],[w-d,h*t],[w*(1-t),h-d],[d,h*(1-t)]][side];}
+  function sample(point){
+   var pt=[dx+point[0],dy+point[1]];
+   var p=4*(Math.min(355,Math.floor(pt[1]*2))*632+Math.min(631,Math.floor(pt[0]*2)));
+   return [pixels[p],pixels[p+1],pixels[p+2]];
+  }
+  // Mirror Colour.cs: integer plane coordinates, then four inward reads per zone.
+  var depth=Math.max(0,Math.min(48,v.Depth)),width=pw-2*left,height=ph-2*top;
+  if(!sampler)for(var z=0;z<zones;z++){
+   var id=Math.floor(z*538/zones),edge=id<172?0:id<269?1:id<441?2:3;
+   var along=Math.floor((id-starts[edge]+.5)*(edge%2?height:width)/lengths[edge]);
+   var reads=[];
+   for(var k=0;k<4;k++){
+    var d=1+Math.floor(k*depth/4);
+    var x=[along,width-1-d,width-1-along,d][edge];
+    var y=[d,along,height-1-d,height-1-along][edge];
+    var point=[(x+.5)*316/pw,(y+.5)*178/ph];
+    reads.push(previewYuv(sample(point)));
+   }
+   nativeColors.push(zoneRgb(zoneSum(reads,mode)));
+  }
+  [16,8,16,8].forEach(function(size,side){
+   var colors=[],spots=probes===16?(side%2?[.15,.5,.85]:[.1,.3,.5,.7,.9]):probes===8?(side%2?[.15,.85]:[.3,.7]):[.5];
+   if(probes)spots.forEach(function(t){
+    var pt=xy(side,t,.02*(side%2?w:h));
+    markers.push(pt);
+    if(sampler)colors.push(sample(pt));
+   });
+   if(!sampler)for(var j=0;j<lengths[side];j++){
+    colors.push(nativeColors[Math.floor((starts[side]+j)*zones/538)]);
+   }
+   if(sampler)colors=samplerEdge(colors,lengths[side],v.InterpolateSampler);
+   var uniform=edgeColor(colors,mode,sampler);
+   edges.push(uniform?[uniform]:colors);
+   for(var i=0;i<size;i++){
+    var ink=uniform||colors[Math.floor((i+.5)*colors.length/size)];
+    frame+=String.fromCharCode.apply(null,ink);
+   }
+  });
+  return {frame:frame,draw:function(){
+   c.translate(42,38);c.drawImage(art,0,0,316,178);
+   // Only shade margins actually detected on the TV. Never shrink the artwork.
+   if(dx||dy){
+    c.beginPath();c.rect(0,0,316,178);c.rect(dx,dy,w,h);
+    c.fillStyle='#0b081b99';c.fill('evenodd');
+   }
+   c.translate(dx,dy);
+   c.beginPath();c.rect(0,0,w,h);c.clip();
+   if(!sampler){
+    // Show the footprint up to the deepest of the four native reads.
+    var reach=1.5+Math.floor(3*depth/4);
+    var u=reach*316/pw,b=reach*178/ph;
+    if(mode!=='inner'){
+     c.beginPath();c.rect(0,0,w,h);c.rect(u,b,w-2*u,h-2*b);
+     c.fillStyle='#bdedff32';c.fill('evenodd');
+    }
+    c.lineWidth=1;c.strokeStyle=mode==='inner'?'#e0fbffdf':'#e0fbff91';
+    c.strokeRect(u,b,w-2*u,h-2*b);
+   }
+   // A continuous rim shows the same selected colors that feed the wall glow.
+   edges.forEach(function(colors,side){
+    var from=xy(side,0,0),to=xy(side,1,0);
+    var rim=c.createLinearGradient(from[0],from[1],to[0],to[1]);
+    // Keep hard transitions where the helper repeats one measured color.
+    for(var i=0;i<colors.length;){
+     var start=i,ink=colors[i++];
+     while(i<colors.length&&colors[i]===ink)i++;
+     var css='rgb('+ink.join(',')+')';
+     rim.addColorStop(start/colors.length,css);
+     rim.addColorStop(i/colors.length,css);
+    }
+    c.beginPath();c.moveTo(from[0],from[1]);c.lineTo(to[0],to[1]);
+    c.lineWidth=4;c.strokeStyle=rim;c.stroke();
+   });
+   var order=v.InterleaveSampler||hybrid?(probes===16?[2,10,6,14,0,8,4,12,5,13,1,9,7,15,3,11]:probes===8?[0,4,2,6,1,5,3,7]:[0,2,1,3]):null;
+   markers.forEach(function(pt,i){
+    var x=pt[0],y=pt[1];
+    var first=(order?order.indexOf(i):i)<2;
+    dot(x,y,first?6:5,'#ffffff32');
+    dot(x,y,first?4.5:3.5,'#ffffffeb');
+    var px=4*(Math.floor(2*(dy+y))*632+Math.floor(2*(dx+x)));
+    dot(x,y,first?3:2.2,'rgb('+pixels[px]+','+pixels[px+1]+','+pixels[px+2]+')');
+   });
+  },caption:sampler?(v.Source==='sampler'?'TV sampler':'TV sampler · fallback'):hybrid?'Hybrid':'Full picture',
+  detail:(sampler?probes+' zones · '+(v.InterleaveSampler?'Interleaved':'Clockwise')+' · '+(v.InterpolateSampler?'Blended':'Discrete')+' · '+inputs.SamplerSpeed.field.options[v.SamplerSpeed]:
+    zones+' zones · '+v.Depth+' px · '+(hdr?'HDR10':v.Hdr==='auto'&&!live?'Follow TV':'SDR')+(hybrid?' · 4 probes':'')+' · '+v.Fallback+' fallback zones')+
+    ' · '+(sampler?(mode==='accent'?'Most colorful per side':mode==='highlight'?'Brightest per side':mode==='side'?'One color per side':'Per zone'):inputs.SampleMode.main.selectedOptions[0].textContent)+' · '+(v.Bars==='off'?'Bars off':'Detect bars · '+inputs.Bars.field.options[v.Bars])};
+ }
+ function meters(combined){
+  var count=combined?10:13;
+  ['Bass','Mid','Treble'].forEach(function(name,i){
+   var level=audioBands?Math.round(audioBands[i]*count/255):0;
+   for(var j=0;j<count;j++)box(89+i*86,160-j*8,50,5,j<level?spectrum[i*2]:'#48435e');
+   label(name,114+i*86,191,15);
+  });
+ }
+ function illustratedScreen(){
+  var draft=v;
+  c.save();
+  c.beginPath();c.rect(42,38,316,178);c.clip();
+  if(group==='Connections'){
+   c.translate(0,12);
+   label('TV',115,100,21);
+   label(draft.Protocol.toUpperCase(),200,86,13,'#c7b0fe');
+   for(var i=0;i<6;i++)dot(153+i*18,106,3,'#72d9e1');
+   box(253,83,80,44,'#625782');box(255,85,76,40,'#242038');
+   dot(265,105,3,'#57dcd0');label('WLED',298,110,14);
+   label(draft.Wled||'WLED controller',200,153,15,'#e5dbfa');
+  }else if(color){
+   var samples=[[216,54,72],[57,198,114],[60,110,226],[180,180,180],[185,118,80]];
+   samples.forEach(function(rgb,i){
+    box(42+64*i,38,64,144,swatch.apply(null,rgb));
+   });
+   // The shadow ramp exposes the black cutoff even with bright color bars.
+   for(var shade=0;shade<158;shade++){
+    var level=shade<60?Math.round(shade*.8):Math.round(49+(shade-60)*206/97);
+    box(42+2*shade,182,2,34,swatch(level,level,level));
+   }
+   if(hdrAvailable(v))[25,50,100,203,400,1000].forEach(function(nits,i){
+    var gray=referenceGray(nits,v.Reference);
+    box(42+53*i,38,53,19,swatch(gray,gray,gray));
+   });
+  }else{
+   if(scene)scene.draw();
+  }
+  c.restore();
+ }
+ if(group!=='Strip'&&(!review||stripFrame)){
+  if(!wallLight)wallLight=createWallLight();
+  if(review)wallLight(c,stripFrame,v);
+  else {
+   var palette=scene?[]:color?['ff6879','6de2aa','639dff','f3ad84']:['9584dd','72d9e1','9584dd','72d9e1'];
+   var example=scene?scene.frame:'';
+   palette.forEach(function(hex,i){
+    var rgb=parseInt(hex,16);
+    if(color){
+     var adjusted=previewRgb(v,rgb>>16,(rgb>>8)&255,rgb&255);
+     rgb=adjusted[0]*65536+adjusted[1]*256+adjusted[2];
+    }
+    for(var j=0;j<(i%2?8:16);j++)example+=String.fromCharCode(rgb>>16,(rgb>>8)&255,rgb&255);
+   });
+   wallLight(c,example,{TopCount:16,RightCount:8,BottomCount:16,LeftCount:8,StartCorner:'top-left',Offset:0});
+  }
+ }
+ box(181,214,38,22,'#595971');box(140,235,120,5,'#828298');
+ box(38,34,324,186,'#080912');box(42,38,316,178,screen);
+ if(review){
+  var selected=lighting?el('Lighting').value:saved.Lighting;
+  var outputMode=lighting||!group;
+  var zoneText=activeZones+' active zone'+(activeZones===1?'':'s');
+  var modeText=captureMode+(activeZones&&saved.Lighting==='screen-audio'?' + audio':'');
+  var summary=modeText+(activeZones?' · '+zoneText:'');
+  caption=stripFrame?'Live strip preview':'Strip preview';
+  detail=stripFrame?'Live edges · illustrated screen':previewState;
+  if(color&&step){
+   var patch=calibrationSteps()[step-1];
+   label(patch[0],200,69,18);
+   if(patch[4]||patch[1]===4){
+    var testRgb=[[160,0,0],[0,160,0],[0,0,160],[160,160,160],null,[160,104,72]][patch[1]-1];
+    box(63,84,274,81,swatch(testRgb[0],testRgb[1],testRgb[2],patch[1]<=3));
+   }else{
+    var ticks=patch[1]===7?[25,50,100,203,400,1000]:[1,2,3,4,5,6];
+    [64,96,128,160,200,248].forEach(function(y,i){
+     if(patch[1]===7)y=referenceGray(ticks[i],v.Reference);
+     box(57+i*48,83,45,80,swatch(y,y,y));
+     label(String(ticks[i]),79+i*48,175,13,'white');
+    });
+   }
+   label(patch[1]===7?'Simulated HDR10 · nits':patch[1]===5?'Dim to bright':patch[1]===6?'Warm peach':patch[1]===4?'Neutral white':patch[0]+' channel only',200,193,14,'#dad4e8');
+   caption=patch[0]+' · '+step+' of '+lastStep();
+   detail=summary+' · '+(stripFrame?'Live strip':previewState);
+  }else if(audio||(outputMode&&selected!=='screen')){
+   var combined=selected==='screen-audio';
+   if(combined){
+    c.font='600 16px system-ui';c.textAlign='center';c.fillStyle='#ede6ff';
+    c.fillText(summary,200,69,296);
+   }
+   meters(combined);
+   detail=selected!==saved.Lighting?'Apply this mode to update audio capture':!audioBands?'Waiting for audio levels':stripFrame?'Live audio levels and strip colors':previewState;
+  }else if(outputMode){
+   label(modeText,200,activeZones?109:133,19,'#d8c9fa');
+   if(activeZones)label(zoneText,200,150,25);
+   detail=stripFrame?'48 strip samples · refreshed every second':previewState;
+  }
+  el('guideArt').setAttribute('aria-label',summary+' · '+caption);
+ }else if(audio){
+  meters(v.Lighting==='screen-audio');
+  caption=audioBands?'Live TV audio':'Waiting for audio';
+  detail=v.Lighting==='screen-audio'&&!v.AudioBlend?'Raise audio intensity to enable accents.':el('audioLevel').textContent;
+ }else{
+  if(group==='Strip'){
+   detail=drawTape(c,v);
+   caption='Strip layout';
+  }else{
+   illustratedScreen();
+   if(capture){
+    caption=scene.caption+' preview';
+    detail=scene.detail;
+   }else if(color){
+    caption='Color preview';
+    detail=hdrAvailable(v)?'HDR highlights above · Shadow detail below':'Shadow detail below';
+   }else{
+    caption='Controller connection';
+    detail='Use the same network as your TV.';
+   }
+  }
+  el('guideArt').setAttribute('aria-label',caption+' illustration');
+ }
+ el('artTitle').textContent=caption;el('artDetail').textContent=detail;
+}
+
+function renderGuide(v){
+ guidePages=pagesFor(v);
+ var item=guidePage();
+ activeGroup=item.groups[0]||'Lighting';
+ el('guideCount').textContent='Step '+(page+1)+' of '+guidePages.length;
+ el('guideProgress').max=guidePages.length;el('guideProgress').value=page+1;
+ el('guideTitle').textContent=item.title;
+ el('guideHelp').textContent=item.groups[0]==='Lighting'&&v.Lighting==='tv-audio'?'Set the brightness, then choose how the lights respond to sound.':item.help;
+ document.body.classList.toggle('mapping',!!item.check);
+ el('edgeMap').hidden=!item.check;
+ var host=item.check?el('edgeMap'):el('walk');
+ if(el('visual').parentNode!==host)host.appendChild(el('visual'));
+ el('visual').hidden=false;
+ var summary=el('guideReview');
+ summary.hidden=!item.review;
+ if(item.review){
+  summary.textContent='';
+  function entry(name,value){
+   var row=node('div',summary);
+   node('span',row,name);node('strong',row,value);
+  }
+  entry('Controller',v.Wled+' · '+v.Protocol.toUpperCase());
+  entry('Wiring',inputs.Direction.field.options[v.Direction]);
+  entry('Lighting',inputs.Lighting.field.options[v.Lighting]);
+  entry('Brightness',v.Brightness+'%');
+  if(v.Lighting!=='tv-audio')entry('Capture',inputs.Source.field.options[v.Source]);
+  if(v.Lighting!=='screen')entry('Audio',inputs.AudioSampling.field.options[v.AudioSampling]);
+ }
+ guideArt();
+ document.querySelector('.capture').hidden=!needsCapture||page===0;
+ document.querySelector('.metrics').hidden=!item.review&&item.groups[0]!=='TV audio';
+}
+function guidePost(path,body){
+ return request(path,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)});
+}
+function toggleGuide(on){
+ guiding=on;
+ if(on){
+  el('walk').appendChild(el('visual'));
+  el('stripSection').appendChild(el('edgeMap'));
+ }
+ document.body.classList.toggle('setup',on);
+ if(!on){
+  document.body.classList.remove('mapping');
+  el('edgeMap').hidden=true;
+  el('guideReview').hidden=true;
+  el('guideReview').textContent='';
+  el('guideHelp').textContent='';
+  el('captureMsg').textContent='';
+ }
+ el('guide').hidden=el('guideActions').hidden=!on;
+ el('setup').hidden=el('apply').hidden=document.querySelector('.view-switch').hidden=on;
+ document.querySelector('.capture').hidden=false;
+}
+function beginGuide(){
+ if(pending)return;
+ endPattern();stopEdges();resumeColor=1;el('edgeCalibrate').hidden=true;page=0;toggleGuide(true);fill(saved);
+ el('guideTitle').focus();
+}
+var edgeColors={Top:'#ff5259',Right:'#48ed8a',Bottom:'#498aff',Left:'#ffda47'};
+function drawTape(c,v){
+ var sides=['Top','Right','Bottom','Left'],total=0,start=0;
+ var corner=['top-left','top-right','bottom-right','bottom-left'].indexOf(v.StartCorner);
+ var gap=Math.max(0,Math.min(100,v.CornerGap||0));
+ var counts=sides.map(function(k,i){
+  var n=Math.max(0,Math.min(4096,Math.floor(v[k+'Count']||0)));
+  if(i<corner)start+=n;
+  total+=n;return n;
+ });
+ var reverse=v.Direction==='reverse',pos=((start+v.Offset-(reverse?1:0))%total+total)%total;
+ var marker;
+ sides.forEach(function(k,i){
+  var n=counts[i],length=i%2?192:330;
+  if(!n)return;
+  var inset=6+(length-12)*gap/(n+2*gap),span=length-2*inset;
+  var pitch=span/n;
+  c.save();c.translate([35,365,365,35][i],[31,31,223,223][i]);c.rotate(i*Math.PI/2);
+  c.translate(inset,0);
+  c.fillStyle='#171825';c.fillRect(0,-6,span,12);
+  c.fillStyle='#66667b';c.fillRect(0,-5,span,10);
+  c.fillStyle='#272837';c.fillRect(0,-4,span,8);
+  // Keep one emitter per physical LED. Dense strips share a single halo.
+  if(pitch<8){
+   var ink=v[k]?edgeColors[k]:'#625f72';
+   if(v[k]){
+    c.shadowColor=ink;c.shadowBlur=12;c.globalAlpha=.48;
+    c.fillStyle=ink;c.fillRect(0,-3,span,6);
+    c.shadowBlur=0;c.globalAlpha=1;
+   }
+   for(var led=0;led<n;led++){
+    var center=(led+.5)*pitch;
+    c.fillStyle=ink;c.fillRect(center-pitch*.36,-3,pitch*.72,6);
+    if(v[k]){
+     c.fillStyle='#ffffffa0';c.fillRect(center-pitch*.22,-1,pitch*.44,2);
+    }
+   }
+   c.restore();
+  }else{
+   c.scale(Math.min(1,pitch/11),1);
+   var stride=Math.max(11,pitch);
+   for(var j=0;j<n;j++){
+    var x=(j+.5)*stride;
+    c.fillStyle='#ba895e';
+    for(var a=-3;a<=3;a+=3)c.fillRect(x-5.3,a-.7,1.4,1.4);
+    c.fillStyle='#cdcad7';c.fillRect(x-3.5,-3.5,7,7);
+    c.fillStyle=v[k]?edgeColors[k]:'#494757';
+    if(v[k]){c.shadowColor=edgeColors[k];c.shadowBlur=13;}
+    c.beginPath();c.arc(x,0,3,0,Math.PI*2);c.fill();c.shadowBlur=0;
+    if(v[k]){c.fillStyle='#ffffffa0';c.fillRect(x-1,-1,2,2);}
+   }
+   c.restore();
+  }
+  if(!marker&&pos<n)marker=[i,inset+span*(pos+.5)/n];
+  pos-=n;
+ });
+ if(marker){
+  var i=marker[0];
+  c.save();c.translate([35,365,365,35][i],[31,31,223,223][i]);c.rotate(i*Math.PI/2);
+  c.translate(marker[1],0);if(reverse)c.rotate(Math.PI);
+  c.fillStyle='white';c.strokeStyle='#141320';c.lineWidth=1.6;
+  c.beginPath();c.arc(0,0,5,0,Math.PI*2);c.fill();c.stroke();
+  c.beginPath();c.moveTo(7,-7);c.lineTo(21,0);c.lineTo(7,7);c.closePath();c.fill();c.stroke();c.restore();
+ }
+ return total+' / '+(guiding?controllerCount:saved.Leds)+' LEDs · Arrow marks LED 1';
+}
+var edgeUpdate,edgeRevision=0,edgeProbe=false;
+el('edgeCalibrate').onclick=function(){
+ if(edgeTesting||edgeProbe){stopEdges();return;}
+ if(guiding||pending||activeGroup!=='Strip')return;
+ var revision=++edgeRevision;
+ edgeProbe=true;
+ el('edgeCalibrate').textContent='Cancel';
+ el('edgeStatus').textContent='Checking controller…';
+ guidePost('wled-probe',{address:saved.Wled}).then(function(info){
+  if(revision!==edgeRevision)return;
+  edgeProbe=false;controllerCount=info.leds;edgeTesting=true;
+  el('edgeCalibrate').textContent='Stop test';
+  el('edgeStatus').textContent='Starting edge test…';
+  queueEdges();
+ }).catch(function(error){
+  if(revision!==edgeRevision)return;
+  stopEdges();el('edgeStatus').textContent=error.message;
+ });
+};
+function queueEdges(){
+ clearTimeout(edgeUpdate);clearTimeout(edgeExpiry);
+ var revision=++edgeRevision;
+ edgeUpdate=setTimeout(function(){
+  if(!edgeTesting||revision!==edgeRevision)return;
+  var v=values(),keys=['Top','Right','Bottom','Left'],mask=0;
+  var counts=keys.map(function(k,i){if(v[k])mask|=1<<i;return v[k+'Count'];});
+  var total=counts.reduce(function(sum,n){return sum+n;},0);
+  if(total<1||total>Math.min(4096,controllerCount)||!keys.some(function(k,i){return v[k]&&counts[i]>0;})||
+     !keys.concat(['Offset']).every(function(k){return inputs[k==='Offset'?k:k+'Count'].main.checkValidity();})){
+   sendPattern(0);el('edgeStatus').textContent='Check the counts and enable at least one installed LED to preview.';
+   return;
+  }
+  var corner=['top-left','top-right','bottom-right','bottom-left'].indexOf(v.StartCorner);
+  var layout=counts.concat([mask,corner,v.Direction==='reverse'?1:0,v.Offset]);
+  patternQueue=patternQueue.then(function(){
+   if(!edgeTesting||revision!==edgeRevision)return;
+   return guidePost('calibrate',{step:8,values:[100,100,100,100,100],layout:layout});
+  }).then(function(){
+   if(revision!==edgeRevision)return;
+   if(!guiding)guideArt();
+   el('edgeStatus').textContent=guiding?'Live edge test · stops when you leave this step':'Top red · Right green · Bottom blue · Left yellow';
+   if(guiding)document.querySelector('.capture').hidden=true;
+   edgeExpiry=setTimeout(queueEdges,6000);
+  }).catch(function(e){
+   if(revision!==edgeRevision)return;
+   if(!guiding){stopEdges();el('edgeStatus').textContent=e.message;return;}
+   el('edgeStatus').textContent=e.message;
+   document.querySelector('.capture').hidden=false;
+   edgeExpiry=setTimeout(queueEdges,6000);
+  });
+ },150);
+}
+function stopEdges(){
+ edgeProbe=false;el('edgeCalibrate').textContent='Calibrate';
+ edgeRevision++;clearTimeout(edgeUpdate);
+ clearTimeout(edgeExpiry);
+ if(edgeTesting){edgeTesting=false;sendPattern(0);if(!guiding&&activeGroup==='Strip')guideArt();}
+ el('edgeStatus').textContent='';
+}
+function leaveStep(){
+ endPattern();stopEdges();
+}
+function moveGuide(direction){
+ leaveStep();page+=direction;resumeColor=1;fill(saved);startPreview();
+ el('guideTitle').focus();
+ window.scrollTo(0,0);
+}
+function closeGuide(){
+ leaveStep();toggleGuide(false);el('calNote').textContent='Each strip test lasts 15 seconds.';activeGroup='Lighting';fill(saved);window.scrollTo(0,0);
+}
+el('setup').onclick=beginGuide;
+el('guideBack').onclick=function(){if(!pending&&page)moveGuide(-1);};
+function startEdges(){
+ if(!guiding||!guidePage().check||document.hidden||pending||edgeTesting)return;
+ edgeTesting=true;el('edgeStatus').textContent='Starting edge test…';
+ queueEdges();
+}
+window.addEventListener('pagehide',suspendPreview);
+window.addEventListener('pageshow',startPreview);
+document.addEventListener('visibilitychange',function(){if(document.hidden)suspendPreview();else startPreview();});
+function advanceGuide(exit){
+ if(pending)return;
+ var item=guidePage(),v=values(),patch={},done=exit||item.review;
+ if(done)patch.SetupDone=true;
+ else {
+  for(var key in inputs){
+   var input=inputs[key];
+   if(!input.visible)continue;
+   if(!input.main.checkValidity()){input.main.reportValidity();return;}
+   if(v[key]!==saved[key])patch[key]=v[key];
+  }
+  if(page===0&&(!v.Wled||v.Wled==='127.0.0.1')){el('msg').textContent='Choose a WLED controller first.';return;}
+  if(page===1){
+   var count=0,lit=0;
+   ['Top','Right','Bottom','Left'].forEach(function(k){count+=v[k+'Count'];if(v[k])lit+=v[k+'Count'];});
+   if(!lit||count>controllerCount||count>4096){el('msg').textContent='Enable at least one installed LED and keep the total within the controller count.';return;}
+  }
+ }
+ suspendPreview();pending=true;el('groups').style.pointerEvents='none';renderGuide(v);
+ var probe=!done&&page===0?guidePost('wled-probe',{address:v.Wled}).then(function(info){
+  controllerCount=info.leds;
+ }):Promise.resolve();
+ probe.then(function(){
+  return Object.keys(patch).length?guidePost('settings',patch):{values:saved};
+ }).then(function(data){
+  saved=data.values;pending=false;
+  if(done)closeGuide();else moveGuide(1);
+ }).catch(function(e){pending=false;renderGuide(v);startPreview();el('msg').textContent=e.message;})
+ .then(function(){el('groups').style.pointerEvents='';});
+}
+el('guideNext').onclick=function(){advanceGuide(false);};
+el('exitGuide').onclick=function(){advanceGuide(true);};
+function addDiscovery(parent,input){
+ var search=node('button',parent,'Find WLED'),test=node('button',parent,'Test connection');
+ var result=node('div',parent),results=node('div',parent);
+ test.id='testConnection';
+ result.id='connectionResult';result.setAttribute('role','status');
+ test.type='button';
+ input.addEventListener('input',function(){result.textContent='';});
+ test.onclick=function(){
+  if(pending||test.disabled)return;
+  if(!input.checkValidity()){input.reportValidity();return;}
+  var address=input.value;
+  test.disabled=true;result.textContent='Checking '+address+'…';
+  guidePost('wled-probe',{address:address}).then(function(info){
+   result.textContent=input.value===address?'Connected · '+info.name+' · '+info.leds+' LEDs'+(info.version?' · WLED '+info.version:''):'';
+  }).catch(function(error){
+   result.textContent=input.value===address?error.message:'';
+  }).then(function(){test.disabled=false;});
+ };
+ search.type='button'; results.setAttribute('aria-live','polite');
+ function connect(device){
+  if(pending)return;
+  var before=saved,draft=values();
+  pending=true;input.value=device.address;search.disabled=true;
+  el('groups').style.pointerEvents='none';el('defaults').disabled=true;change();
+  results.textContent='Connecting to '+device.address+'…';
+  request('wled-probe',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({address:device.address})}).then(function(){
+   return request('settings',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({Wled:device.address})});
+  }).then(function(data){
+   saved=data.values;
+   var next={};fields.forEach(function(f){
+    var layout=/^(Top|Right|Bottom|Left)Count$/.test(f.key);
+    next[f.key]=f.key!=='Wled'&&!(layout&&before.Wled!==saved.Wled)&&draft[f.key]!==before[f.key]?draft[f.key]:saved[f.key];
+   });
+   fill(next);results.textContent='Connected to '+device.name+' · '+saved.Wled;
+  }).catch(function(e){input.value=before.Wled;results.textContent=e.message;}).then(function(){
+   pending=false;search.disabled=false;el('groups').style.pointerEvents='';el('defaults').disabled=false;change();
+  });
+ }
+ search.onclick=function(){
+  search.disabled=true;results.textContent='Searching the local network…';
+  request('discover',{method:'POST'}).then(function(data){
+   results.textContent=data.devices.length?'':'No controllers advertised. Enter an IPv4 address manually.';
+   data.devices.forEach(function(device){
+    var pick=node('button',results,device.name+' · '+device.address);pick.type='button';
+    pick.onclick=function(){
+     result.textContent='';
+     if(guiding){input.value=device.address;change();results.textContent='Selected '+device.name;return;}
+     connect(device);
+    };
+   });
+  }).catch(function(error){results.textContent=error.message;}).then(function(){search.disabled=false;});
+ };
+}
+el('defaults').onclick=function(){
+ endPattern();stopEdges();
+ if(!guiding&&(activeGroup==='Strip'||activeGroup==='Connections')){
+  var draft=values();
+  fields.forEach(function(f){if(f.group===activeGroup&&f.key!=='HaButtons')draft[f.key]=saved[f.key];});
+  el('connectionResult').textContent='';
+  fill(draft);return;
+ }
+ if(activeGroup==='Lighting'||el('view').value==='simple')customProfile=false;
+ var d=values(), simple=d.UiView==='simple';
+ fields.forEach(function(f){
+  if(!inputs[f.key]||f.group==='Connections'||f.group==='Strip')return;
+  if(simple?inputs[f.key].visible:f.group===activeGroup)d[f.key]=f.default;
+ });
+ fill(d);
+};
+el('form').onsubmit=function(e){e.preventDefault();el(guiding?'guideNext':'apply').click();};
+el('apply').onclick=function(){
+ endPattern();stopEdges();
+ if(pending)return;
+ var v=values(),patch={};
+ for(var j=0;j<fields.length;j++){
+  var f=fields[j],item=inputs[f.key];
+  if(item&&!item.visible&&!item.main.checkValidity())continue;
+  if(item&&!item.main.checkValidity()){
+   el('msg').textContent='Check '+f.label+' in '+f.group;
+   activeGroup=f.group;setView();item.main.reportValidity();
+   return;
+  }
+  if(f.key!=='UiView'&&v[f.key]!==saved[f.key])patch[f.key]=v[f.key];
+ }
+ pending=true;el('apply').disabled=true;el('groups').style.pointerEvents='none';el('defaults').disabled=true;
+ request('settings',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(patch)}).then(function(d){pending=false;saved=d.values;fill(saved);el('msg').textContent='Settings saved';}).catch(function(e){pending=false;change();el('msg').textContent=e.message;}).then(function(){el('groups').style.pointerEvents='';el('defaults').disabled=false;});};
+var captureBusy=false, liveSequence=0;
+function captureState(state){
+ var toggle=el('captureToggle');
+ var stopped=['stopped','failed','validation-backoff','waiting'].indexOf(state)>=0;
+ toggle.dataset.action=stopped?'start':'stop';
+ toggle.textContent=state==='stopping'?'Stopping…':state==='unknown'?'Checking…':stopped?'Start':'Stop';
+ toggle.disabled=captureBusy||state==='stopping'||state==='unknown'||state==='waiting';
+ el('restartCapture').disabled=toggle.disabled||stopped;
+}
+document.querySelectorAll('[data-action]').forEach(function(button){button.onclick=function(){
+ if(captureBusy||button.disabled||pending)return;
+ var action=button.dataset.action;
+ captureBusy=true;liveSequence++;
+ suspendPreview();
+ el('captureToggle').disabled=el('restartCapture').disabled=true;
+ el('captureToggle').textContent=action==='stop'?'Stopping…':action==='start'?'Starting…':'Restarting…';
+ el('captureMsg').textContent='';
+ el('status').textContent=el('captureToggle').textContent;
+ guidePost('capture-action',{action:action}).then(function(result){
+  if(!result.ok)throw Error('Capture action did not complete. Check capture diagnostics.');
+  captureBusy=false;
+  captureState(result.state);
+  if(action!=='stop')startPreview();
+  live();
+ }).catch(function(e){
+  captureBusy=false;
+  el('captureMsg').textContent=e.message;placeOutputInfo();
+  live();
+ });
+};});
+function metric(text,pattern,id){var match=text.match(pattern);el(id).textContent=match?match[1]:'—';}
+function updateSync(on){
+ saved.Sync=on;
+ if(!on){
+  stripFrame='';previewState='Sync output paused';
+  if(showsOutput())guideArt();
+  el('clipping').textContent='';
+ }
+ var button=el('syncOutput');
+ button.textContent=on?'Pause output':'Resume output';
+ button.disabled=syncBusy;
+}
+el('syncOutput').onclick=function(){
+ if(syncBusy||pending)return;
+ suspendPreview();
+ syncBusy=true;syncEpoch++;
+ var button=el('syncOutput');
+ button.disabled=true;
+ el('captureMsg').textContent='';
+ guidePost('settings',{Sync:!saved.Sync}).then(function(data){
+  syncBusy=false;updateSync(data.values.Sync);if(saved.Sync)startPreview();
+  live();
+ }).catch(function(error){
+  syncBusy=false;updateSync(saved.Sync);startPreview();el('captureMsg').textContent=error.message;placeOutputInfo();
+ });
+};
+function live(){
+ if(captureBusy)return;
+ var epoch=syncEpoch,sequence=++liveSequence;
+ request('live').then(function(data){
+  if(epoch!==syncEpoch||syncBusy||sequence!==liveSequence)return;
+  captureState(data.state);
+  if(fields.length&&data.controls&&typeof data.controls.Sync==='boolean')updateSync(data.controls.Sync);
+  var text=data.stdout||'';
+  var previousCapture=[captureMode,activeZones,captureInfo.rows,captureInfo.columns,captureInfo.hdr,captureInfo.width,captureInfo.height].join('/');
+  captureSummary(data,text);
+  // Merge broker changes without overwriting edits currently being made.
+  if(fields.length&&data.controls&&!pending&&!step&&!guiding){
+   var draft=values(),updated=false;
+   Object.keys(data.controls).forEach(function(k){
+    if(!inputs[k]||saved[k]===data.controls[k])return;
+    if(draft[k]===saved[k])draft[k]=data.controls[k];
+    saved[k]=data.controls[k];updated=true;
+   });
+   if(updated)fill(draft);
+  }
+
+  el('diagnostics').textContent=(text||'Waiting for capture…')+(saved.HaButtons||data.mqtt==='Waiting to remove MQTT buttons'?'\nHome Assistant MQTT · '+(data.mqtt||'Checking'):'');
+  metric(text,/(\d+) regions/,'zones');metric(text,/capture ([\d.]+)\/s/,'fps');metric(text,/changed ([\d.]+)\/s/,'changes');
+  var audio=text.match(/audio level (\d+)/)||text.match(/audio rms (\d+)/)||text.match(/audio (\d+)/);
+  if(audio)el('audioLevel').textContent=audio[1]+'/255';
+  else if(saved.Lighting==='tv-audio'||saved.Lighting==='screen-audio')el('audioLevel').textContent='Listening';
+  else el('audioLevel').textContent='—';
+  var bands=text.match(/audio bands (\d+)\/(\d+)\/(\d+)/);
+
+  needsCapture=data.state==='stop-failed'||data.state==='backoff'||data.state==='stopped'||data.state==='failed'||data.state==='validation-backoff'||saved.Sync===false;
+  if(guiding){
+   if(!guidePage().check)document.querySelector('.capture').hidden=!needsCapture||page===0;
+  }
+  if(fields.length)placeOutputInfo();
+  if(showsOutput()||activeGroup==='TV audio'||(activeGroup==='Capture'&&previousCapture!==[captureMode,activeZones,captureInfo.rows,captureInfo.columns,captureInfo.hdr,captureInfo.width,captureInfo.height].join('/')))guideArt();
+  el('audioBands').textContent=bands?bands[1]+' / '+bands[2]+' / '+bands[3]:'—';
+  if(bands){el('bassBar').style.width=Math.min(100,Number(bands[1])/2.55)+'%';el('midBar').style.width=Math.min(100,Number(bands[2])/2.55)+'%';el('trebleBar').style.width=Math.min(100,Number(bands[3])/2.55)+'%';}
+  else{el('bassBar').style.width='0%';el('midBar').style.width='0%';el('trebleBar').style.width='0%';}
+  var bytes=text.match(/audio bytes (\d+)/);
+  if(bytes){var mb=Number(bytes[1])/1048576;el('audioBytes').textContent=(mb<1?'<1':mb.toFixed(1))+' MB';}
+  else el('audioBytes').textContent='—';
+  var samplerFailure=text.match(/TV color sampler (?:failed|unavailable): [^,]+/);
+  var issue=['backoff','stop-failed','restore-pending','failed','validation-backoff'].indexOf(data.state)>=0;
+  el('status').textContent=issue?(text||'Capture unavailable'):data.state==='stopped'?'Capture stopped':data.state==='waiting'?'Choose a WLED controller':data.state==='starting'?'Capture starting':data.state==='checking'||data.state==='stopping'?(text||'Checking capture…'):
+   data.controls&&data.controls.Sync===false?'Sync output paused':samplerFailure?samplerFailure[0]+' · output suspended':
+   /audio input (refused|waiting|reconnecting)/.test(text)?'TV audio input unavailable':
+   activeZones&&/HDR10 PQ/.test(text)?'HDR10 · BT.2020':activeZones&&/SDR BT.709/.test(text)?'SDR · BT.709':'';
+ }).catch(function(){
+  if(sequence!==liveSequence||epoch!==syncEpoch)return;
+  captureState('unknown');activeZones=0;captureMode='Status unavailable';guideArt();needsCapture=true;el('status').textContent='Capture status unavailable';placeOutputInfo();
+ });
+}
+function preview(){
+ if(!needsPreview()){
+  stripFrame='';audioBands=null;previewState='Waiting for output…';
+  el('clipping').textContent='';
+  setTimeout(preview,300);
+  return;
+ }
+ request('preview').then(function(data){
+  audioBands=data.bands||null;
+  var rgb=atob(data.rgb||'');
+  el('clipping').textContent='';
+  stripFrame=rgb.length===144&&saved.Sync!==false?rgb:'';
+  if(!stripFrame){previewState=saved.Sync===false?'Sync output paused':'No recent strip output';return;}
+  var peaks=[0,0,0],near=0;
+  for(var j=0;j<rgb.length;j++)if(rgb.charCodeAt(j)===255)peaks[j%3]++;
+  for(var k=0;k<144;k+=3)if(Math.max(rgb.charCodeAt(k),rgb.charCodeAt(k+1),rgb.charCodeAt(k+2))>=245)near++;
+  el('clipping').textContent='Clipping check · samples at 255 out of 48 · Red '+peaks[0]+' · Green '+peaks[1]+' · Blue '+peaks[2]+' · Near maximum (245+) '+near+'/48';
+  previewState='48 samples · updated every second';
+ }).catch(function(){el('clipping').textContent='';stripFrame='';audioBands=null;previewState='Preview unavailable';}).then(function(){
+  if(showsOutput()||activeGroup==='TV audio')guideArt();
+  var audioMode=saved.Lighting==='screen-audio'||saved.Lighting==='tv-audio';
+  setTimeout(preview,audioMode&&!document.hidden?250:1000);
+ });
+}
+preview();
+request('settings').then(draw).catch(function(e){el('msg').textContent=e.message;});live();setInterval(live,5000);
+</script></html>

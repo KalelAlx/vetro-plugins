@@ -1,0 +1,619 @@
+[
+ {
+  "group": "Lighting",
+  "key": "Lighting",
+  "label": "Output mode",
+  "default": "screen",
+  "options": {
+   "screen": "Screen sync",
+   "screen-audio": "Screen + TV audio",
+   "tv-audio": "TV audio sync"
+  },
+  "hint": "Screen + TV audio combines the picture and live TV sound."
+ },
+ {
+  "group": "Lighting",
+  "key": "Sync",
+  "label": "Sync output",
+  "type": "toggle",
+  "default": true,
+  "hint": "Pause frames to WLED while capture keeps running. WLED returns to its own effect after its realtime timeout."
+ },
+ {
+  "group": "Lighting",
+  "key": "Brightness",
+  "label": "LED brightness",
+  "default": 100,
+  "min": 0,
+  "max": 100,
+  "unit": "%",
+  "hint": "Scales the colors sent by Ambilight Studio."
+ },
+ {
+  "group": "Lighting",
+  "key": "Blend",
+  "label": "Color blending",
+  "default": 0,
+  "min": 0,
+  "max": 100,
+  "unit": "%",
+  "hint": "From individual zones to one color across the strip."
+ },
+ {
+  "group": "Lighting",
+  "key": "Glow",
+  "label": "Minimum glow",
+  "default": 0,
+  "min": 0,
+  "max": 100,
+  "unit": "%",
+  "hint": "Lift dark areas after black cutoff. Set to zero for true black."
+ },
+ {
+  "group": "Lighting",
+  "key": "Smooth",
+  "label": "Smoothing time",
+  "default": 125,
+  "min": 0,
+  "max": 3000,
+  "unit": "ms",
+  "hint": "Higher values soften transitions. Zero responds immediately."
+ },
+ {
+  "group": "TV audio",
+  "key": "AudioBlend",
+  "label": "Combined audio intensity",
+  "default": 35,
+  "min": 0,
+  "max": 100,
+  "unit": "%",
+  "hint": "Set to zero for picture only. Blended lighting also smooths audio accents."
+ },
+ {
+  "group": "TV audio",
+  "key": "AudioSampling",
+  "label": "Audio profile",
+  "default": "balanced",
+  "options": {
+   "impact": "Loud impacts",
+   "balanced": "Balanced",
+   "music": "Music",
+   "custom": "Custom"
+  },
+  "hint": "Loud impacts emphasizes abrupt, high-energy sounds. Balanced follows everyday dynamics. Music follows sustained sound and rhythmic accents."
+ },
+ {
+  "group": "TV audio",
+  "key": "CustomDetector",
+  "label": "Custom response style",
+  "default": "balanced",
+  "options": {
+   "impact": "Impact detector",
+   "balanced": "Full-range loudness",
+   "music": "Rhythmic accents"
+  }
+ },
+ {
+  "group": "TV audio",
+  "key": "ImpactEffect",
+  "label": "Profile effect",
+  "default": "beat",
+  "options": {
+   "pulse": "Center pulse · full range",
+   "bass": "Bass wave · low frequencies",
+   "spectrum": "Spectrum",
+   "beat": "Beat flash · transients",
+   "ambient": "Ambient color"
+  },
+  "hint": "Center pulse expands from the center of the TV. Spectrum expands from that same point with the bass, midrange and treble. Set edge lengths under Strip sides in Advanced view."
+ },
+ {
+  "group": "TV audio",
+  "key": "PictureImpactEffect",
+  "label": "Profile effect",
+  "default": "intensity",
+  "options": {
+   "intensity": "Picture intensity only",
+   "pulse": "Center pulse · full range",
+   "bass": "Bass wave · low frequencies",
+   "spectrum": "Spectrum",
+   "beat": "Beat flash · transients",
+   "ambient": "Ambient color"
+  },
+  "hint": "Each effect uses the sampled screen colors. Picture intensity only changes brightness across the whole strip."
+ },
+ {
+  "group": "TV audio",
+  "key": "BalancedEffect",
+  "label": "Profile effect",
+  "default": "pulse",
+  "options": {
+   "pulse": "Center pulse · full range",
+   "bass": "Bass wave · low frequencies",
+   "spectrum": "Spectrum",
+   "beat": "Beat flash · transients",
+   "ambient": "Ambient color"
+  },
+  "hint": "Center pulse expands from the center of the TV. Spectrum expands from that same point with the bass, midrange and treble. Set edge lengths under Strip sides in Advanced view."
+ },
+ {
+  "group": "TV audio",
+  "key": "PictureBalancedEffect",
+  "label": "Profile effect",
+  "default": "intensity",
+  "options": {
+   "intensity": "Picture intensity only",
+   "pulse": "Center pulse · full range",
+   "bass": "Bass wave · low frequencies",
+   "spectrum": "Spectrum",
+   "beat": "Beat flash · transients",
+   "ambient": "Ambient color"
+  },
+  "hint": "Each effect uses the sampled screen colors. Picture intensity only changes brightness across the whole strip."
+ },
+ {
+  "group": "TV audio",
+  "key": "MusicEffect",
+  "label": "Profile effect",
+  "default": "spectrum",
+  "options": {
+   "pulse": "Center pulse · full range",
+   "bass": "Bass wave · low frequencies",
+   "spectrum": "Spectrum",
+   "beat": "Beat flash · transients",
+   "ambient": "Ambient color"
+  },
+  "hint": "Center pulse expands from the center of the TV. Spectrum expands from that same point with the bass, midrange and treble. Set edge lengths under Strip sides in Advanced view."
+ },
+ {
+  "group": "TV audio",
+  "key": "PictureMusicEffect",
+  "label": "Profile effect",
+  "default": "intensity",
+  "options": {
+   "intensity": "Picture intensity only",
+   "pulse": "Center pulse · full range",
+   "bass": "Bass wave · low frequencies",
+   "spectrum": "Spectrum",
+   "beat": "Beat flash · transients",
+   "ambient": "Ambient color"
+  },
+  "hint": "Each effect uses the sampled screen colors. Picture intensity only changes brightness across the whole strip."
+ },
+ {
+  "group": "TV audio",
+  "key": "AudioReaction",
+  "label": "Custom effect",
+  "default": "spectrum",
+  "options": {
+   "pulse": "Center pulse · full range",
+   "bass": "Bass wave · low frequencies",
+   "spectrum": "Spectrum",
+   "beat": "Beat flash · transients",
+   "ambient": "Ambient color"
+  },
+  "hint": "Center pulse expands from the center of the TV. Spectrum expands from that same point with the bass, midrange and treble. Set edge lengths under Strip sides in Advanced view."
+ },
+ {
+  "group": "TV audio",
+  "key": "PictureAudioReaction",
+  "label": "Custom effect",
+  "default": "intensity",
+  "options": {
+   "intensity": "Picture intensity only",
+   "pulse": "Center pulse · full range",
+   "bass": "Bass wave · low frequencies",
+   "spectrum": "Spectrum",
+   "beat": "Beat flash · transients",
+   "ambient": "Ambient color"
+  },
+  "hint": "Each effect uses the sampled screen colors. Picture intensity only changes brightness across the whole strip."
+ },
+ {
+  "group": "TV audio",
+  "key": "CustomThreshold",
+  "label": "Accent trigger threshold",
+  "default": 29,
+  "min": 10,
+  "max": 90,
+  "unit": "%",
+  "hint": "Higher values require a sharper rise above recent audio energy."
+ },
+ {
+  "group": "TV audio",
+  "key": "AudioSensitivity",
+  "label": "Audio sensitivity",
+  "default": 100,
+  "min": 25,
+  "max": 300,
+  "unit": "%"
+ },
+ {
+  "group": "TV audio",
+  "key": "AudioResponse",
+  "label": "Audio response smoothing",
+  "default": 160,
+  "min": 40,
+  "max": 600,
+  "unit": "ms",
+  "hint": "Longer values calm rapid level changes and hold the light response longer."
+ },
+ {
+  "group": "Capture",
+  "key": "Source",
+  "label": "Capture mode",
+  "default": "auto",
+  "options": {
+   "auto": "Full picture with fallback",
+   "hybrid": "Hybrid (full picture + TV sampler)",
+   "sampler": "TV color sampler only"
+  }
+ },
+ {
+  "group": "Capture",
+  "key": "Bars",
+  "label": "Black-bar detection",
+  "default": "both",
+  "options": {
+   "both": "All borders",
+   "rows": "Top and bottom",
+   "columns": "Left and right",
+   "off": "Off"
+  }
+ },
+ {
+  "group": "Capture",
+  "key": "SampleMode",
+  "label": "Zone color sampling",
+  "default": "average",
+  "options": {
+   "average": "Color-aware average",
+   "median": "Median",
+   "inner": "Inner edge",
+   "weighted": "Edge-weighted",
+   "accent": "Color accent",
+   "highlight": "Highlight",
+   "side": "One color per side"
+  },
+  "hint": "Average ignores one conflicting color when the other three agree. Accent picks the most colorful sample. Highlight picks the brightest. The TV sampler selects these per side."
+ },
+ {
+  "group": "Capture",
+  "key": "ZonesMode",
+  "label": "Full-picture zone count",
+  "default": "match",
+  "options": {
+   "match": "Match WLED LEDs",
+   "custom": "Choose custom count"
+  },
+  "hint": "Match uses up to 538 sampled zones, distributed over the strip."
+ },
+ {
+  "group": "Capture",
+  "key": "Zones",
+  "label": "Custom full-picture zones",
+  "default": 512,
+  "choices": [
+   4,
+   8,
+   16,
+   32,
+   64,
+   128,
+   256,
+   512
+  ],
+  "hint": "Used when full-picture zone count is set to custom."
+ },
+ {
+  "group": "Capture",
+  "key": "Depth",
+  "label": "Edge sampling depth",
+  "default": 16,
+  "min": 0,
+  "max": 48,
+  "unit": "px",
+  "hint": "Set to 0 for the outer edge only. Higher values sample farther into the picture."
+ },
+ {
+  "group": "Capture",
+  "key": "Hdr",
+  "label": "HDR decoding",
+  "default": "auto",
+  "options": {
+   "auto": "Follow TV",
+   "on": "Force HDR10",
+   "off": "Force SDR"
+  },
+  "hint": "Applies to full-picture capture. The fallback already supplies RGB."
+ },
+ {
+  "group": "Capture",
+  "key": "Fallback",
+  "label": "Sampler zones",
+  "default": 16,
+  "choices": [
+   4,
+   8,
+   16
+  ],
+  "hint": "Fewer zones refresh each sampled position more often."
+ },
+ {
+  "group": "Capture",
+  "key": "SamplerSpeed",
+  "label": "Sampler speed",
+  "default": "compatible",
+  "options": {
+   "adaptive": "Adaptive (validate readings)",
+   "stable": "Stable (33 ms minimum)",
+   "compatible": "Compatible (TV default)",
+   "fast": "Fast (16 ms)",
+   "experimental": "Experimental (12 ms)"
+  },
+  "hint": "Adaptive checks suspect colors before sending them. Stable waits longer for every reading. Hybrid edge probes use the stable wait for both options."
+ },
+ {
+  "group": "Capture",
+  "key": "InterleaveSampler",
+  "label": "Interleave sampler zones",
+  "type": "toggle",
+  "default": true,
+  "hint": "Alternate between opposite edges for quicker updates around the screen. Turn off to sample clockwise."
+ },
+ {
+  "group": "Capture",
+  "key": "InterpolateSampler",
+  "label": "Blend between sampler zones",
+  "type": "toggle",
+  "default": false,
+  "hint": "Blend neighboring colors along each edge when using the TV color sampler."
+ },
+ {
+  "group": "Color",
+  "key": "Saturation",
+  "label": "Saturation",
+  "default": 100,
+  "min": 0,
+  "max": 200,
+  "unit": "%"
+ },
+ {
+  "group": "Color",
+  "key": "Black",
+  "label": "Black cutoff",
+  "default": 0,
+  "min": 0,
+  "max": 40,
+  "unit": "/255",
+  "hint": "Switch a zone off when all three channels are at or below this level."
+ },
+ {
+  "group": "Color",
+  "key": "Gamma",
+  "label": "Output gamma",
+  "default": 100,
+  "min": 50,
+  "max": 250,
+  "unit": "×100",
+  "hint": "100 is neutral. Higher values darken midtones."
+ },
+ {
+  "group": "Color",
+  "key": "Red",
+  "label": "Red gain",
+  "default": 100,
+  "min": 0,
+  "max": 150,
+  "unit": "%"
+ },
+ {
+  "group": "Color",
+  "key": "Green",
+  "label": "Green gain",
+  "default": 100,
+  "min": 0,
+  "max": 150,
+  "unit": "%"
+ },
+ {
+  "group": "Color",
+  "key": "Blue",
+  "label": "Blue gain",
+  "default": 100,
+  "min": 0,
+  "max": 150,
+  "unit": "%"
+ },
+ {
+  "group": "Color",
+  "key": "Reference",
+  "label": "HDR reference white",
+  "default": 203,
+  "min": 100,
+  "max": 1000,
+  "unit": "nits",
+  "hint": "Higher values preserve more highlight detail."
+ },
+ {
+  "group": "Strip",
+  "key": "StartCorner",
+  "label": "Strip start corner",
+  "default": "bottom-left",
+  "options": {
+   "top-left": "Top left",
+   "top-right": "Top right",
+   "bottom-right": "Bottom right",
+   "bottom-left": "Bottom left"
+  }
+ },
+ {
+  "group": "Strip",
+  "key": "Direction",
+  "label": "Strip order",
+  "default": "normal",
+  "options": {
+   "normal": "Clockwise",
+   "reverse": "Counterclockwise"
+  }
+ },
+ {
+  "group": "Strip",
+  "key": "Offset",
+  "label": "LED start offset",
+  "default": 0,
+  "min": 0,
+  "max": 4095,
+  "unit": "LEDs"
+ },
+ {
+  "group": "Strip",
+  "key": "CornerGap",
+  "label": "Corner gap (LED spaces per end)",
+  "type": "count",
+  "default": 0,
+  "min": 0,
+  "max": 100
+ },
+ {
+  "group": "Strip",
+  "key": "Leds",
+  "label": "LEDs on controller",
+  "default": 538,
+  "min": 1,
+  "max": 4096,
+  "unit": "LEDs",
+  "hint": "Number of addressable RGB pixels on the receiver.",
+  "hidden": true
+ },
+ {
+  "group": "Strip",
+  "key": "Top",
+  "label": "Top edge",
+  "type": "toggle",
+  "default": true
+ },
+ {
+  "group": "Strip",
+  "key": "TopCount",
+  "label": "Top LED count",
+  "default": 172,
+  "min": 0,
+  "max": 4096,
+  "unit": "LEDs",
+  "type": "count"
+ },
+ {
+  "group": "Strip",
+  "key": "Right",
+  "label": "Right edge",
+  "type": "toggle",
+  "default": true
+ },
+ {
+  "group": "Strip",
+  "key": "RightCount",
+  "label": "Right LED count",
+  "default": 97,
+  "min": 0,
+  "max": 4096,
+  "unit": "LEDs",
+  "type": "count"
+ },
+ {
+  "group": "Strip",
+  "key": "Bottom",
+  "label": "Bottom edge",
+  "type": "toggle",
+  "default": true
+ },
+ {
+  "group": "Strip",
+  "key": "BottomCount",
+  "label": "Bottom LED count",
+  "default": 172,
+  "min": 0,
+  "max": 4096,
+  "unit": "LEDs",
+  "type": "count"
+ },
+ {
+  "group": "Strip",
+  "key": "Left",
+  "label": "Left edge",
+  "type": "toggle",
+  "default": true
+ },
+ {
+  "group": "Strip",
+  "key": "LeftCount",
+  "label": "Left LED count",
+  "default": 97,
+  "min": 0,
+  "max": 4096,
+  "unit": "LEDs",
+  "type": "count"
+ },
+ {
+  "group": "Connections",
+  "key": "Wled",
+  "label": "WLED controller",
+  "default": "127.0.0.1",
+  "type": "ipv4",
+  "hint": "Choose a controller or enter its private IPv4 address. LED count is detected automatically."
+ },
+ {
+  "group": "Connections",
+  "key": "Protocol",
+  "label": "Receiver protocol",
+  "default": "ddp",
+  "options": {
+   "ddp": "DDP · RGB",
+   "dnrgb": "WLED UDP · DNRGB"
+  }
+ },
+ {
+  "group": "Connections",
+  "key": "SendHz",
+  "label": "WLED stream target",
+  "default": 62,
+  "min": 5,
+  "max": 62,
+  "unit": "FPS",
+  "hint": "Controls the TV sender. Actual strip refresh depends on WLED."
+ },
+ {
+  "group": "Connections",
+  "key": "ImmediatePicture",
+  "type": "toggle",
+  "default": false,
+  "label": "Send picture immediately",
+  "hint": "Send fresh picture samples as soon as they are ready. Between samples, the stream target controls audio and smoothing updates."
+ },
+ {
+  "group": "Connections",
+  "key": "HaButtons",
+  "type": "toggle",
+  "default": false,
+  "label": "Home Assistant MQTT controls",
+  "hint": "Publish capture buttons, Sync and lighting controls using Vetro’s broker settings. Allow only trusted publishers."
+ },
+ {
+  "group": "Display",
+  "key": "UiView",
+  "label": "Settings view",
+  "default": "simple",
+  "options": {
+   "simple": "Simple",
+   "advanced": "Advanced"
+  }
+ },
+ {
+  "key": "SetupDone",
+  "group": "Display",
+  "label": "Setup dismissed or completed",
+  "type": "toggle",
+  "default": false,
+  "hidden": true
+ }
+]
