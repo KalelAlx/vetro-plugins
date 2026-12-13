@@ -357,6 +357,11 @@ input,select{font-size:1rem;line-height:1.25}
 @media(forced-colors:active){
  #groups select{appearance:auto;background-image:none;padding-right:8px}
 }
+#zoneInspect{margin:10px auto 0;padding:0;background:none;border:0;max-width:400px}
+#zoneInspect summary{padding:10px 0;color:var(--lavender);font-size:.9rem}
+#zoneInspect input{width:100%;padding:0;margin:0;display:block;cursor:pointer}
+#zoneReadout{font-size:.88rem;font-variant-numeric:tabular-nums}
+#zoneSwatch{display:inline-block;width:13px;height:13px;border-radius:50%;border:1px solid #ffffff85;margin-right:6px;vertical-align:-1px}
 </style>
 <main><header class="header"><h1>Ambilight Studio</h1><div class="view-switch" role="group" aria-label="Settings view">
 <button type="button" data-view="simple" disabled>Simple</button>
@@ -376,6 +381,10 @@ input,select{font-size:1rem;line-height:1.25}
 <form id="form" novalidate><div id="walk"><div><div id="groups"></div><div id="guideReview" hidden></div></div>
 <div id="visual" hidden><div id="tvFrame"><canvas id="guideArt" width="800" height="548" aria-describedby="artTitle artDetail"></canvas><button id="calStart" type="button" hidden>Calibrate</button><button id="edgeCalibrate" type="button" hidden>Calibrate</button></div>
 <strong id="artTitle"></strong><small id="artDetail"></small>
+<details id="zoneInspect" hidden><summary>Inspect zones</summary>
+<span id="zoneSwatch"></span><output id="zoneReadout" for="zoneIndex"></output>
+<input type="range" id="zoneIndex" aria-label="Inspect sampling zone" min="1" max="1" value="1">
+<small id="zoneHint"></small></details>
 <div id="outputInfoPanel">
 <p id="status" role="status">Connecting…</p>
 <div id="captureMsg" role="status"></div>
@@ -456,11 +465,11 @@ function setView(v){
  el('total').textContent=(v.TopCount+v.RightCount+v.BottomCount+v.LeftCount)+' LEDs · Include disabled edges in the count.';
  var sampler=v.Source==='sampler';
  var mode=inputs.SampleMode.main;
- var depthSaved=['inner','median','weighted'].indexOf(v.SampleMode)>=0;
+ var depthSaved=v.SampleMode==='inner';
  Array.prototype.forEach.call(mode.options,function(o){
-  var depthOnly=['inner','median','weighted'].indexOf(o.value)>=0;
+  var depthOnly=o.value==='inner';
   o.hidden=sampler&&((depthOnly&&o.value!==v.SampleMode)||(depthSaved&&o.value==='average'));
-  o.textContent=sampler&&(depthOnly||o.value==='average')?(depthOnly?'Per zone':'Per zone'):inputs.SampleMode.field.options[o.value];
+  o.textContent=sampler&&(depthOnly||o.value==='average')?'Per zone':inputs.SampleMode.field.options[o.value];
  });
  inputs.Fallback.heading.textContent=sampler?'TV color sampler':'TV sampler · fallback only';
  if(step&&(simple||activeGroup!=='Color'))endPattern();
@@ -734,11 +743,27 @@ function pagesFor(v){
 }
 var needsCapture=false,stripFrame='',audioBands=null;
 var previewState='Waiting for output…',captureMode='Connecting…',activeZones=0;
-var captureInfo={rows:null,columns:null,hdr:false},captureArt;
+// Only confirmed TV signal changes affect Follow TV. Runtime capture can
+// fall back independently of the layout being edited.
+var captureInfo={width:960,height:540,rows:null,columns:null,hdr:null},captureArt;
+function previewSignature(){
+ return [captureInfo.width,captureInfo.height,captureInfo.rows,captureInfo.columns,captureInfo.hdr].join('/');
+}
+function captureLayout(v,leds,tvHdr){
+ var sampler=v.Source==='sampler',hybrid=v.Source==='hybrid';
+ return {sampler:sampler,hybrid:hybrid,
+  hdr:!sampler&&(v.Hdr==='on'||(v.Hdr==='auto'&&tvHdr===true)),
+  zones:v.ZonesMode==='match'?Math.min(538,v.TopCount+v.RightCount+v.BottomCount+v.LeftCount||leds):v.Zones,
+  probes:sampler?v.Fallback:hybrid?4:0};
+}
 function captureSummary(data,text){
  function inset(match){return match?Math.min(.34,parseFloat(match[1].replace(',','.'))/100):null;}
  var plane=text.match(/(\d+)x(\d+) video plane/);
- captureInfo={width:plane?+plane[1]:960,height:plane?+plane[2]:540,rows:inset(text.match(/top\/bottom inset ([\d.,]+)\s*%/)),columns:inset(text.match(/side inset ([\d.,]+)\s*%/)),hdr:/HDR10 PQ/.test(text)};
+ if(typeof data.tvHdr==='boolean')captureInfo.hdr=data.tvHdr;
+ if(plane){captureInfo.width=+plane[1];captureInfo.height=+plane[2];}
+ var rows=inset(text.match(/top\/bottom inset ([\d.,]+)\s*%/)),columns=inset(text.match(/side inset ([\d.,]+)\s*%/));
+ if(rows!==null)captureInfo.rows=rows;
+ if(columns!==null)captureInfo.columns=columns;
  var regions=text.match(/(\d+) regions/);
  var inactive={stopped:'Capture stopped',starting:'Starting capture',waiting:'No controller',failed:'Capture failed',checking:'Checking capture',stopping:'Stopping capture',backoff:'Retrying capture','validation-backoff':'Checking controller','stop-failed':'Stop failed'};
  var mode=inactive[data.state];
@@ -919,9 +944,13 @@ function edgeColor(colors,method,sampler){
  if(sampler&&(method==='accent'||method==='highlight'))return chooseSample(colors,method,false);
  return null;
 }
+var zoneLayout='';
+el('zoneIndex').oninput=function(){guideArt();};
+el('zoneInspect').ontoggle=function(){if(activeGroup==='Capture')guideArt();};
 function guideArt(){
  if(!fields.length)return;
  var group=guiding?guidePage().groups[0]:activeGroup;
+ el('zoneInspect').hidden=group!=='Capture'||guiding;
  el('calStart').hidden=guiding||group!=='Color'||!!step;
  var review=showsOutput(),v=review&&!step?saved:values();
  function swatch(r,g,b,primary){return 'rgb('+previewRgb(v,r,g,b,primary).join(',')+')';}
@@ -943,15 +972,19 @@ function guideArt(){
  // Sample an illustrated sunset once per settings change, never the TV framebuffer.
  var scene=capture?captureExample(v):null;
  function captureExample(v){
-  var live=v.Source===saved.Source&&activeZones>0;
-  var sampler=v.Source==='sampler'||(live&&captureMode==='TV sampler');
-  var hybrid=!sampler&&v.Source==='hybrid'&&(!live||captureMode==='Hybrid');
-  var hdr=!sampler&&(v.Hdr==='on'||(v.Hdr==='auto'&&live&&captureInfo.hdr));
-  var zones=v.ZonesMode==='match'?Math.min(538,saved.Leds):v.Zones;
-  var probes=sampler?v.Fallback:hybrid?4:0;
+  var model=captureLayout(v,saved.Leds,captureInfo.hdr);
+  var sampler=model.sampler,hybrid=model.hybrid,hdr=model.hdr,zones=model.zones,probes=model.probes;
+  var count=sampler?probes:zones,selector=el('zoneIndex');
+  var layout=[sampler,hybrid,count].join('/');
+  if(layout!==zoneLayout){
+   selector.max=String(count+(hybrid?4:0));selector.value='1';zoneLayout=layout;
+  }
+  var inspecting=!guiding&&el('zoneInspect').open;
+  var selected=Number(selector.value)-1,focus=[],selectedEdge=0,selectedColor;
+  var probeSelected=hybrid&&selected>=count;
   var pw=captureInfo.width||960,ph=captureInfo.height||540;
-  var cropX=live&&/both|columns/.test(v.Bars)?captureInfo.columns||0:0;
-  var cropY=live&&/both|rows/.test(v.Bars)?captureInfo.rows||0:0;
+  var cropX=/both|columns/.test(v.Bars)?captureInfo.columns||0:0;
+  var cropY=/both|rows/.test(v.Bars)?captureInfo.rows||0:0;
   var left=Math.round(pw*Math.min(.25,cropX)),top=Math.round(ph*Math.min(.25,cropY));
   var dx=316*(sampler?cropX:left/pw),dy=178*(sampler?cropY:top/ph);
   var w=316-2*dx,h=178-2*dy;
@@ -999,6 +1032,10 @@ function guideArt(){
     var x=[along,width-1-d,width-1-along,d][edge];
     var y=[d,along,height-1-d,height-1-along][edge];
     var point=[(x+.5)*316/pw,(y+.5)*178/ph];
+    if(inspecting&&z===selected&&(mode!=='inner'||k===3)){
+     selectedEdge=edge;
+     focus.push(point);
+    }
     reads.push(previewYuv(sample(point)));
    }
    nativeColors.push(zoneRgb(zoneSum(reads,mode)));
@@ -1007,6 +1044,9 @@ function guideArt(){
    var colors=[],spots=probes===16?(side%2?[.15,.5,.85]:[.1,.3,.5,.7,.9]):probes===8?(side%2?[.15,.85]:[.3,.7]):[.5];
    if(probes)spots.forEach(function(t){
     var pt=xy(side,t,.02*(side%2?w:h));
+    if(inspecting&&(sampler||probeSelected)&&markers.length===(probeSelected?selected-count:selected)){
+     selectedEdge=side;focus.push(pt);selectedColor=sample(pt);
+    }
     markers.push(pt);
     if(sampler)colors.push(sample(pt));
    });
@@ -1015,12 +1055,25 @@ function guideArt(){
    }
    if(sampler)colors=samplerEdge(colors,lengths[side],v.InterpolateSampler);
    var uniform=edgeColor(colors,mode,sampler);
+   if(inspecting&&!probeSelected&&selectedEdge===side&&focus.length)selectedColor=uniform||(sampler?selectedColor:nativeColors[selected]);
    edges.push(uniform?[uniform]:colors);
    for(var i=0;i<size;i++){
-    var ink=uniform||colors[Math.floor((i+.5)*colors.length/size)];
-    frame+=String.fromCharCode.apply(null,ink);
+    // Integrate the complete edge into the lower-resolution glow. No zone is skipped.
+    var start=i*colors.length/size,end=(i+1)*colors.length/size,ink=[0,0,0];
+    for(var slot=Math.floor(start);slot<end;slot++){
+     var weight=(Math.min(slot+1,end)-Math.max(slot,start))/(end-start);
+     for(var channel=0;channel<3;channel++)ink[channel]+=(uniform||colors[slot])[channel]*weight;
+    }
+    frame+=String.fromCharCode.apply(null,ink.map(Math.round));
    }
   });
+  if(inspecting&&selectedColor){
+   var edgeName=['Top','Right','Bottom','Left'][selectedEdge];
+   el('zoneReadout').textContent=(probeSelected?'Probe '+(selected-count+1)+' of 4':'Zone '+(selected+1)+' of '+count)+' · '+edgeName+' · RGB '+selectedColor.join(' ');
+   el('zoneSwatch').style.backgroundColor='rgb('+selectedColor.join(',')+')';
+   el('zoneHint').textContent=probeSelected?'Hybrid motion reference · Illustrated color':sampler?(mode==='side'||mode==='accent'||mode==='highlight'?'Selected edge color':'Sample before blending'):
+    (mode==='side'?'Edge average':'Zone color')+' · '+(mode==='inner'||depth===0?'One position':'Four reads')+' · '+pw+' × '+ph;
+  }
   return {frame:frame,draw:function(){
    c.translate(42,38);c.drawImage(art,0,0,316,178);
    // Only shade margins actually detected on the TV. Never shrink the artwork.
@@ -1056,6 +1109,19 @@ function guideArt(){
     c.beginPath();c.moveTo(from[0],from[1]);c.lineTo(to[0],to[1]);
     c.lineWidth=4;c.strokeStyle=rim;c.stroke();
    });
+   // Separate actual output runs at every zone boundary, even for equal colors.
+   c.lineWidth=.5;c.strokeStyle='#100d2299';c.beginPath();
+   for(var e=0;e<4;e++){
+    var len=lengths[e],n=sampler?(probes===16?(e%2?3:5):probes/4):0;
+    for(var j=1;j<len;j++){
+     var split=sampler?Math.floor(j*n/len)!==Math.floor((j-1)*n/len):
+      Math.floor((starts[e]+j)*zones/538)!==Math.floor((starts[e]+j-1)*zones/538);
+     if(!split)continue;
+     var outer=xy(e,j/len,0),inside=xy(e,j/len,2);
+     c.moveTo(outer[0],outer[1]);c.lineTo(inside[0],inside[1]);
+    }
+   }
+   c.stroke();
    var order=v.InterleaveSampler||hybrid?(probes===16?[2,10,6,14,0,8,4,12,5,13,1,9,7,15,3,11]:probes===8?[0,4,2,6,1,5,3,7]:[0,2,1,3]):null;
    markers.forEach(function(pt,i){
     var x=pt[0],y=pt[1];
@@ -1065,9 +1131,17 @@ function guideArt(){
     var px=4*(Math.floor(2*(dy+y))*632+Math.floor(2*(dx+x)));
     dot(x,y,first?3:2.2,'rgb('+pixels[px]+','+pixels[px+1]+','+pixels[px+2]+')');
    });
-  },caption:sampler?(v.Source==='sampler'?'TV sampler':'TV sampler · fallback'):hybrid?'Hybrid':'Full picture',
+   if(inspecting&&focus.length){
+    var p=focus[0],q=focus[focus.length-1];
+    c.lineCap='round';
+    c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);
+    c.strokeStyle='#110d20';c.lineWidth=6;c.stroke();
+    c.strokeStyle='#fff';c.lineWidth=3;c.stroke();
+    dot(q[0],q[1],3,'#fff');dot(q[0],q[1],1.8,'#271c39');
+   }
+  },caption:sampler?'TV sampler':hybrid?'Hybrid':'Full picture',
   detail:(sampler?probes+' zones · '+(v.InterleaveSampler?'Interleaved':'Clockwise')+' · '+(v.InterpolateSampler?'Blended':'Discrete')+' · '+inputs.SamplerSpeed.field.options[v.SamplerSpeed]:
-    zones+' zones · '+v.Depth+' px · '+(hdr?'HDR10':v.Hdr==='auto'&&!live?'Follow TV':'SDR')+(hybrid?' · 4 probes':'')+' · '+v.Fallback+' fallback zones')+
+    zones+' zones · '+v.Depth+' px · '+(hdr?'HDR10':v.Hdr==='auto'&&captureInfo.hdr===null?'Follow TV':'SDR')+(hybrid?' · 4 probes':'')+' · '+v.Fallback+' fallback zones')+
     ' · '+(sampler?(mode==='accent'?'Most colorful per side':mode==='highlight'?'Brightest per side':mode==='side'?'One color per side':'Per zone'):inputs.SampleMode.main.selectedOptions[0].textContent)+' · '+(v.Bars==='off'?'Bars off':'Detect bars · '+inputs.Bars.field.options[v.Bars])};
  }
  function meters(combined){
@@ -1515,7 +1589,7 @@ el('apply').onclick=function(){
   if(f.key!=='UiView'&&v[f.key]!==saved[f.key])patch[f.key]=v[f.key];
  }
  pending=true;el('apply').disabled=true;el('groups').style.pointerEvents='none';el('defaults').disabled=true;
- request('settings',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(patch)}).then(function(d){pending=false;saved=d.values;fill(saved);el('msg').textContent='Settings saved';}).catch(function(e){pending=false;change();el('msg').textContent=e.message;}).then(function(){el('groups').style.pointerEvents='';el('defaults').disabled=false;});};
+ request('settings',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(patch)}).then(function(d){pending=false;liveSequence++;saved=d.values;fill(saved);el('msg').textContent='Settings saved';}).catch(function(e){pending=false;change();el('msg').textContent=e.message;}).then(function(){el('groups').style.pointerEvents='';el('defaults').disabled=false;});};
 var captureBusy=false, liveSequence=0;
 function captureState(state){
  var toggle=el('captureToggle');
@@ -1580,7 +1654,7 @@ function live(){
   captureState(data.state);
   if(fields.length&&data.controls&&typeof data.controls.Sync==='boolean')updateSync(data.controls.Sync);
   var text=data.stdout||'';
-  var previousCapture=[captureMode,activeZones,captureInfo.rows,captureInfo.columns,captureInfo.hdr,captureInfo.width,captureInfo.height].join('/');
+  var previousCapture=previewSignature();
   captureSummary(data,text);
   // Merge broker changes without overwriting edits currently being made.
   if(fields.length&&data.controls&&!pending&&!step&&!guiding){
@@ -1606,7 +1680,7 @@ function live(){
    if(!guidePage().check)document.querySelector('.capture').hidden=!needsCapture||page===0;
   }
   if(fields.length)placeOutputInfo();
-  if(showsOutput()||activeGroup==='TV audio'||(activeGroup==='Capture'&&previousCapture!==[captureMode,activeZones,captureInfo.rows,captureInfo.columns,captureInfo.hdr,captureInfo.width,captureInfo.height].join('/')))guideArt();
+  if(showsOutput()||activeGroup==='TV audio'||(activeGroup==='Capture'&&previousCapture!==previewSignature()))guideArt();
   el('audioBands').textContent=bands?bands[1]+' / '+bands[2]+' / '+bands[3]:'—';
   if(bands){el('bassBar').style.width=Math.min(100,Number(bands[1])/2.55)+'%';el('midBar').style.width=Math.min(100,Number(bands[2])/2.55)+'%';el('trebleBar').style.width=Math.min(100,Number(bands[3])/2.55)+'%';}
   else{el('bassBar').style.width='0%';el('midBar').style.width='0%';el('trebleBar').style.width='0%';}

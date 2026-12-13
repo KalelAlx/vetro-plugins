@@ -76,13 +76,14 @@ module.exports = function(ctx) {
     function readRuntime(){
         try { if(!fs.existsSync(path.join(runtimeDir,'rate.txt'))) return {}; return {stdout:fs.readFileSync(path.join(runtimeDir,'rate.txt'),'utf8'),exit_code:0,timed_out:false}; } catch(e){return {stdout:'Capture status unavailable',exit_code:1,error:e.message};}
     }
-    var hdrFile = path.join(ctx.dir,'hdr-state'), recoveryFile = path.join(ctx.dir,'picture-recovery-until'), hdrTimer, readingHdr = false;
+    var hdrFile = path.join(ctx.dir,'hdr-state'), recoveryFile = path.join(ctx.dir,'picture-recovery-until'), hdrTimer, readingHdr = false, tvHdr = null;
     function readHdr() {
         if (readingHdr || !shouldRun() || settings().Lighting==="tv-audio") return;
         readingHdr = true;
         ctx.execute('busctl --system call org.tizen.tv.avoc /org/tizen/tv/avoc org.tizen.tv.avoc.AvOutputControl GetHdrStatus',2000).then(function(r){
             var m = /^[iyu]{2}\s+([01])\s+0\s*$/.exec(r.stdout || '');
             if (shouldRun() && settings().Lighting!=="tv-audio" && r.exit_code === 0 && m) {
+                tvHdr=m[1]==='1';
                 var old=''; try{old=fs.readFileSync(hdrFile,'utf8');}catch(e){}
                 if(old!==m[1]){
                     fs.writeFileSync(hdrFile+'.tmp',m[1]);
@@ -223,7 +224,7 @@ module.exports = function(ctx) {
             return queue(stopUnit).catch(function(e){stopFailed(generation,e);});
         }else if(active && captureEnabled){resetBudget();tickRuntime();check(true);}
     }
-    var settingsRoute = require("./settings.js")(ctx,function(){return Object.assign({},detail,{mqtt:buttons.status(),controls:buttons.values()});},syncMode);
+    var settingsRoute = require("./settings.js")(ctx,function(){return Object.assign({},detail,{tvHdr:tvHdr,mqtt:buttons.status(),controls:buttons.values()});},syncMode);
     function json(res,value,code) {
         res.writeHead(code || 200,{'Content-Type':'application/json','Cache-Control':'no-store'});
         res.end(JSON.stringify(value));

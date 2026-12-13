@@ -384,6 +384,8 @@ test('settings show only the applicable picture, smoothing and audio controls', 
 for(const [label,old,expected] of [
     ['Zen',{Zen:true,ZenBlend:62,ZenFloor:15,ZenFade:950},[62,15,950,16]],
     ['whole strip',{Zen:false,ZenBlend:60,SampleMode:'whole'},[100,0,125,16]],
+    ['median',{SampleMode:'median'},[0,0,125,16]],
+    ['edge weighted',{SampleMode:'weighted'},[0,0,125,16]],
     ['outer edge',{SampleMode:'edge'},[0,0,125,0]]
 ])test('migrates '+label+' without changing controller settings',async t=>{
     const h=harness(t,{...old,HaButtons:true,Brightness:80,CaptureHz:30,CaptureResolution:'640x360'});
@@ -530,7 +532,7 @@ test('MQTT Sync and tuning controls share saved state and never expose wiring or
 
 test('Capture illustration uses native four-read rules and sampler per-edge selection', () => {
     const panel = fs.readFileSync(path.join(root,'plugins/wled-screen-sync/panel.html'),'utf8');
-    const rules = panel.slice(panel.indexOf('function previewYuv('),panel.indexOf('function guideArt('));
+    const rules = panel.slice(panel.indexOf('function previewYuv('),panel.indexOf('var zoneLayout='));
     const {zoneSum, samplerEdge, edgeColor} = Function(rules+';return {zoneSum,samplerEdge,edgeColor}')();
     const reads = [[40,128,128],[60,128,128],[100,128,128],[200,170,128]];
     assert.deepEqual(zoneSum(reads,'average'),[267,512,512]);
@@ -551,4 +553,20 @@ test('Capture illustration uses native four-read rules and sampler per-edge sele
     assert.deepEqual(edgeColor(mapped,'accent',true),spots[0]);
     assert.equal(edgeColor(mapped,'accent',false),null);
     assert.equal(edgeColor(mapped,'median',true),null);
+});
+
+test('Capture preview keeps draft layout and confirmed HDR during fallback and retries', () => {
+    const panel = fs.readFileSync(path.join(root,'plugins/wled-screen-sync/panel.html'),'utf8');
+    const rules = panel.slice(panel.indexOf('var captureInfo='),panel.indexOf('function showsOutput('));
+    const preview = Function(rules+';return function(v,data,text){captureSummary(data,text);return captureLayout(v,538,captureInfo.hdr);}')();
+    const v={Source:'hybrid',Hdr:'auto',ZonesMode:'custom',Zones:64,Fallback:8};
+    const expected={sampler:false,hybrid:true,hdr:true,zones:64,probes:4};
+    assert.deepEqual(preview(v,{tvHdr:true},'960x540 video plane, 538 regions, SDR BT.709'),expected);
+    assert.deepEqual(preview(v,{},'TV sampled RGB, 16 regions'),expected);
+    assert.deepEqual(preview(v,{state:'starting'},''),expected);
+    assert.equal(preview({...v,Hdr:'off'},{tvHdr:true},'HDR10 PQ').hdr,false);
+    assert.equal(preview({...v,Hdr:'on'},{tvHdr:false},'SDR BT.709').hdr,true);
+    assert.equal(preview(v,{tvHdr:false},'HDR10 PQ').hdr,false);
+    assert.equal(preview({...v,Source:'sampler'},{tvHdr:true},'16 regions').probes,8);
+    assert.equal(preview({...v,Source:'auto'},{},'TV sampled RGB, 16 regions').sampler,false);
 });

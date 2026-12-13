@@ -268,9 +268,7 @@
   "default": "average",
   "options": {
    "average": "Color-aware average",
-   "median": "Median",
    "inner": "Inner edge",
-   "weighted": "Edge-weighted",
    "accent": "Color accent",
    "highlight": "Highlight",
    "side": "One color per side"
