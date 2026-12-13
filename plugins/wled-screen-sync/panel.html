@@ -636,7 +636,7 @@ function placeOutputInfo(){
 }
 function draw(data){
  el('version').textContent=data.version?'v'+data.version:'';
- fields=data.fields.filter(function(f){return !f.hidden&&f.key!=='Sync';});saved=data.values;updateSync(saved.Sync);var sections={};
+ fields=data.fields.filter(function(f){return !f.hidden&&f.key!=='Sync';});saved=data.values;var sections={};
  fields.forEach(function(f){
   if(f.key==='UiView')return;
   var section=sections[f.group];if(!section){section=node('section',el('groups'));sections[f.group]=section;node('h2',section,f.group);
@@ -712,7 +712,8 @@ function draw(data){
   };
  });
  el('view').value=saved.UiView||'simple';
- fill(saved);el('defaults').disabled=false;
+ // Paused Sync redraws the preview, which needs every input to exist first.
+ fill(saved);updateSync(saved.Sync);el('defaults').disabled=false;
  if(saved.SetupDone===false)beginGuide();
 }
 var guiding=false, page=0, guidePages=[], controllerCount=0, edgeTesting=false, edgeExpiry;
